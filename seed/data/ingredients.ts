@@ -248,7 +248,7 @@ export const ingredients: SeedIngredientInput[] = [
     inciName: "Benzoyl Peroxide",
     aliases: ["Dibenzoyl Peroxide"],
     description:
-      "An antimicrobial active used in products for blemish-prone skin. It can bleach fabric and cause dryness.",
+      "An antimicrobial ingredient that can dry the skin and bleach fabric. Skincare with it is regulated as a medicine in the EU, where cosmetics may use it only in professional artificial nail systems, and as an over-the-counter drug in the US.",
     functions: ["antimicrobial", "exfoliant"],
     activeClass: "benzoyl-peroxide",
   },
@@ -337,7 +337,7 @@ export const ingredients: SeedIngredientInput[] = [
       "Fragrance (Parfum)",
     ],
     description:
-      "A blend of scent ingredients that brands do not have to list one by one. It is a common trigger for sensitive skin.",
+      "A blend of scent ingredients listed under one name, and a common trigger for sensitive skin. In the EU, known fragrance allergens such as limonene and linalool must be named separately above 0.001% in leave-on and 0.01% in rinse-off products, which is why they appear on labels.",
     functions: ["perfuming"],
     isFragrance: true,
   },
