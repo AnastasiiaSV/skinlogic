@@ -1,0 +1,136 @@
+# SkinLogic — CLAUDE.md
+
+AI skincare ingredient analyzer: photo of a label → ingredient list (INCI) → explanation of each ingredient → check of the user's AM/PM routine for conflicts.
+Portfolio project: the code must read like senior work and every part must be explainable in an interview.
+
+Source of truth for product, architecture and stack: the SkinLogic brief (https://claude.ai/artifact/JEiPSKd9rSecR5VJTwArD9). If this file and the brief disagree, ask.
+
+## Working with me
+
+- Talk to me in **Ukrainian**. Code, comments, commit messages, README — in **English**.
+- The product UI and all content (seed descriptions, encyclopedia pages, AI explanations) are in **English**. No i18n in the MVP.
+- I'm a senior React/TypeScript engineer, new to Next.js App Router, backend in Next, and AI integration. Don't explain React/TS basics.
+- **Learning mode for new concepts.** The first time a Next.js / backend / AI concept appears (Server Components boundary, Server Action, `use cache`, streaming route handler, tool calling, transactions, etc.):
+  - write the simplest correct version, with short comments prefixed `// Next.js:` / `// DB:` / `// AI:` that say *what happens and why*;
+  - after the change, give me 3–5 bullets in chat: what the concept is, why it's used here, and how I'd explain it in an interview.
+  - Repeats of an already-introduced pattern need no extra comments.
+- Work in small, reviewable steps (one feature or one concept per step). Before a change touching more than ~5 files or the DB schema, show a short plan first.
+- Prefer clear, boring code over clever abstractions. No premature generic helpers.
+- If something in the brief seems wrong or a better option exists, say so instead of silently deviating.
+
+## Core architecture rule (the point of the project)
+
+**The LLM handles perception and language only. Facts and rules live in the database and in deterministic TypeScript.**
+
+- The model never decides what conflicts with what. Conflict detection = pure functions in `lib/routine/` over data from the DB, covered by unit tests.
+- The model receives already-computed findings and only explains them; prompts restrict it to the findings passed in.
+- Ingredient name normalization: the LLM proposes a canonical INCI name; matching against the DB is done by code. Unknown ingredients are shown as "no data", never invented.
+- Human-in-the-loop: recognized ingredients are shown to the user for correction before saving.
+- Not medical advice: UI disclaimer; system prompts forbid diagnoses and medical recommendations.
+
+## Stack
+
+- Next.js 16 (App Router, Cache Components, Turbopack), React 19, TypeScript strict
+- PostgreSQL (Docker locally via docker-compose, Neon in production)
+- ORM: **Drizzle** (+ raw SQL via `sql` where noted below)
+- Auth: Better Auth or Auth.js — **not decided yet**, don't pick one without asking
+- Tailwind CSS + shadcn/ui
+- Zod for every external boundary (forms, Server Actions, AI responses, seed data)
+- AI: `@anthropic-ai/sdk` first; one feature later migrates to Vercel AI SDK. Models: Claude Haiku 5.5 by default, Claude Sonnet 5.5 for hard photos
+- Vitest (+ Testing Library), Playwright
+- pnpm, ESLint, Prettier, husky + lint-staged, GitHub Actions CI
+- Deployment (week 4): Vercel + Neon
+
+## Commands
+
+<!-- Fill in / adjust once the project is scaffolded -->
+```bash
+pnpm dev              # Next.js dev server (Turbopack)
+docker compose up -d  # local Postgres
+pnpm db:generate      # drizzle-kit generate (SQL migration from schema)
+pnpm db:migrate       # apply migrations
+pnpm db:seed          # seed ingredients + conflict rules
+pnpm test             # Vitest
+pnpm test:e2e         # Playwright (AI mocked)
+pnpm lint
+pnpm typecheck        # tsc --noEmit
+```
+Before saying a task is done: run `pnpm typecheck`, `pnpm lint` and the relevant tests.
+
+## Structure
+
+```
+app/
+  (public)/            # landing, ingredient encyclopedia (no login)
+  (auth)/              # sign-in
+  (app)/               # scan, shelf, routine — protected
+  api/                 # route handlers (streaming, webhooks only)
+proxy.ts               # Next 16 name for middleware
+lib/
+  db/                  # Drizzle client, schema, raw-SQL queries — server-only
+  ingredients/         # normalization, matching, encyclopedia queries
+  routine/             # conflict rules as pure functions + tests
+  ai/                  # client, prompts/ (versioned), Zod schemas
+seed/                  # versioned seed data (JSON/TS) validated by Zod
+```
+Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) next to the code.
+
+## Next.js 16 rules
+
+- Server Components by default. Add `'use client'` only for interactivity (photo upload, ingredient editing, routine drag-n-drop) and keep client islands small. Only serializable props cross the boundary.
+- Data fetching: `async` Server Components, no `useEffect` fetching.
+- Mutations: Server Actions + Zod + `useActionState`. Route handlers only for streaming and external callers.
+- `middleware` is called `proxy` in Next 16 (`proxy.ts`). Proxy is a UX redirect, **not** the security boundary.
+- `params` and `searchParams` are Promises — `await` them.
+- Caching via Cache Components (`'use cache'`, `cacheTag`, `cacheLife`); invalidate with tags after mutations. Check the current Next 16 docs for exact `revalidateTag` / `updateTag` semantics before using them, and explain the choice.
+- Encyclopedia pages: `generateStaticParams`, `generateMetadata`, `opengraph-image`.
+- Use `loading.tsx`, `error.tsx`, `not-found.tsx`, `<Suspense>` deliberately; don't wrap everything.
+- Use `next/image` and `next/font`.
+
+## Database rules
+
+- All DB access goes through `lib/db` and modules marked `import 'server-only'`. Never import DB code into client components.
+- Schema in TypeScript (Drizzle); migrations generated by `drizzle-kit generate` and **committed**. Never edit applied migrations; never use `push` against shared/prod DBs.
+- Extensions and anything Drizzle can't express (e.g. `CREATE EXTENSION pg_trgm`) go into a custom migration.
+- Raw SQL is intentional in two places only (unless I approve more):
+  1. saving a product with its ingredients — one transaction;
+  2. encyclopedia search via a `pg_trgm` GIN index, verified with `EXPLAIN ANALYZE` before/after (keep the output in a comment or ADR).
+- Use the `sql` template tag for raw SQL — never string concatenation.
+- Avoid N+1: use joins / relational queries; mention it when it matters.
+- Active classes (retinoid, AHA, BHA, …) are a table `active_classes`, not a Postgres enum: conflict rules reference it, and a new class is a seed row, not a migration.
+- IDs are branded types (`ProductId`, `IngredientId`, …), applied at the schema level.
+
+## AI rules
+
+- Claude API is called **only on the server** (Server Actions, route handlers). The API key never reaches the client bundle.
+- Structured output: JSON schema / tool use on the API side, the same shape as a Zod schema on our side; types via `z.infer`. Invalid response → one retry, then a clear UI error, never a crash.
+- Prompts live in `lib/ai/prompts/` with a version constant; `promptVersion` is part of the analysis cache key.
+- Treat label text as untrusted input (prompt injection). Sanitize model markdown before rendering.
+- Cache analysis results by ingredients hash (`AnalysisCache`); don't resend the same composition.
+- Every AI call has UI states: loading, partial result, timeout, model error, unreadable photo.
+- Label photos are processed and discarded — never stored. Validate file type and size.
+- Tests never call the real API — use fixtures.
+
+## Security
+
+- Every Server Action checks the session and validates input with Zod itself, and checks that the user owns the data. Proxy is not enough.
+- Secrets only in env; validate env with Zod at startup.
+- AI features only for logged-in users; per-user rate limits.
+
+## Testing
+
+- Vitest: conflict rules (must be thoroughly covered), name normalization/matching, Zod schemas, ingredients hashing.
+- Playwright: 2–3 key flows (scan → review → save; add to routine → conflict shown; public ingredient page), AI mocked.
+- When adding logic to `lib/routine` or `lib/ingredients`, add or update tests in the same step.
+
+## Code style
+
+- TypeScript strict, no `any`, no non-null `!` without a comment why. `satisfies` for configs.
+- Meaningful names over comments; comments explain *why*.
+- Conventional Commits, small focused commits.
+
+## Open decisions — ask, don't assume
+
+- Auth library (Better Auth vs Auth.js) and sign-in method
+- Tool-calling feature (AI assistant is the working idea)
+- Exact Zod schema for recognition output, the active-class list and the first 20–30 conflict rules
