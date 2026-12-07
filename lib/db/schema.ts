@@ -1,2 +1,119 @@
-// Tables are added in the schema step. drizzle-kit needs this file to exist.
-export {};
+import { relations, sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+import type { ActiveClassId, IngredientAliasId, IngredientId } from "./ids";
+
+export const activeClasses = pgTable("active_classes", {
+  // DB: Postgres generates the id; ALWAYS rejects ids supplied by an insert.
+  // $type changes only the TypeScript type, the column stays an integer.
+  id: integer("id")
+    .primaryKey()
+    .generatedAlwaysAsIdentity()
+    .$type<ActiveClassId>(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description"),
+});
+
+export const ingredients = pgTable(
+  "ingredients",
+  {
+    id: integer("id")
+      .primaryKey()
+      .generatedAlwaysAsIdentity()
+      .$type<IngredientId>(),
+    slug: text("slug").notNull().unique(),
+    // Official spelling, e.g. "PEG-40 Hydrogenated Castor Oil".
+    inciName: text("inci_name").notNull(),
+    commonName: text("common_name"),
+    description: text("description").notNull(),
+    functions: text("functions").array().notNull().default([]),
+    // DB: RESTRICT blocks deleting a class that is in use. SET NULL would quietly
+    // turn retinol into a non-active, and the routine check would miss conflicts.
+    activeClassId: integer("active_class_id")
+      .$type<ActiveClassId>()
+      .references(() => activeClasses.id, { onDelete: "restrict" }),
+    isFragrance: boolean("is_fragrance").notNull().default(false),
+    isPotentialIrritant: boolean("is_potential_irritant")
+      .notNull()
+      .default(false),
+    cosingRef: text("cosing_ref"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // DB: $onUpdate runs in Drizzle, not in Postgres: raw SQL must set it itself.
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    // DB: an index on an expression. "Retinol" and "RETINOL" count as duplicates,
+    // while the column keeps the original spelling.
+    uniqueIndex("ingredients_inci_name_lower_unique").on(
+      sql`lower(${table.inciName})`,
+    ),
+    check(
+      "ingredients_inci_name_trimmed",
+      sql`${table.inciName} = btrim(${table.inciName})`,
+    ),
+  ],
+);
+
+// Every name an ingredient can be matched by, including its INCI and common names.
+// UNIQUE(alias) guarantees that a name never points to two ingredients.
+export const ingredientAliases = pgTable(
+  "ingredient_aliases",
+  {
+    id: integer("id")
+      .primaryKey()
+      .generatedAlwaysAsIdentity()
+      .$type<IngredientAliasId>(),
+    ingredientId: integer("ingredient_id")
+      .$type<IngredientId>()
+      .notNull()
+      .references(() => ingredients.id, { onDelete: "cascade" }),
+    alias: text("alias").notNull().unique(),
+  },
+  (table) => [
+    check(
+      "ingredient_aliases_alias_normalized",
+      sql`${table.alias} = lower(btrim(${table.alias}))`,
+    ),
+  ],
+);
+
+// DB: relations add nothing to the database (the foreign keys above do that).
+// They tell db.query how to load nested data, e.g. with: { activeClass: true }.
+export const ingredientsRelations = relations(ingredients, ({ one, many }) => ({
+  activeClass: one(activeClasses, {
+    fields: [ingredients.activeClassId],
+    references: [activeClasses.id],
+  }),
+  aliases: many(ingredientAliases),
+}));
+
+export const ingredientAliasesRelations = relations(
+  ingredientAliases,
+  ({ one }) => ({
+    ingredient: one(ingredients, {
+      fields: [ingredientAliases.ingredientId],
+      references: [ingredients.id],
+    }),
+  }),
+);
+
+export type ActiveClass = typeof activeClasses.$inferSelect;
+export type NewActiveClass = typeof activeClasses.$inferInsert;
+export type Ingredient = typeof ingredients.$inferSelect;
+export type NewIngredient = typeof ingredients.$inferInsert;
+export type IngredientAlias = typeof ingredientAliases.$inferSelect;
+export type NewIngredientAlias = typeof ingredientAliases.$inferInsert;
