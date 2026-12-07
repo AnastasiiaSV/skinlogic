@@ -95,6 +95,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 - Raw SQL is intentional in two places only (unless I approve more):
   1. saving a product with its ingredients — one transaction;
   2. encyclopedia search via a `pg_trgm` GIN index, verified with `EXPLAIN ANALYZE` before/after (keep the output in a comment or ADR).
+- Tooling scripts (seed) may use sql fragments inside Drizzle queries, e.g. excluded.* in upserts.
 - Use the `sql` template tag for raw SQL — never string concatenation.
 - Avoid N+1: use joins / relational queries; mention it when it matters.
 - Active classes (retinoid, AHA, BHA, …) are a table `active_classes`, not a Postgres enum: conflict rules reference it, and a new class is a seed row, not a migration.
