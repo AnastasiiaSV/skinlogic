@@ -17,6 +17,11 @@ pnpm db:seed
 pnpm dev
 ```
 
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Architecture decision records](docs/adr)
+
 ## Checks
 
 ```bash
