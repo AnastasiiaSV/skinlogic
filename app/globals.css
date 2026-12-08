@@ -2,43 +2,47 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* Light theme only: there is no `dark` variant, so strip `dark:` classes from
+   generated shadcn/ui components. Left in, they follow the OS preference. */
 
 @theme inline {
+  --font-sans: var(--font-plus-jakarta-sans);
+  --font-heading: var(--font-sans);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-severity-avoid: var(--severity-avoid);
+  --color-severity-avoid-surface: var(--severity-avoid-surface);
+  --color-severity-avoid-border: var(--severity-avoid-border);
+  --color-severity-warning: var(--severity-warning);
+  --color-severity-warning-surface: var(--severity-warning-surface);
+  --color-severity-warning-border: var(--severity-warning-border);
+  --color-severity-info: var(--severity-info);
+  --color-severity-info-surface: var(--severity-info-surface);
+  --color-severity-info-border: var(--severity-info-border);
+  --color-no-data: var(--no-data);
+  --color-no-data-surface: var(--no-data-surface);
+  --color-no-data-border: var(--no-data-border);
+  --color-needs-check-surface: var(--needs-check-surface);
+  --color-needs-check-line: var(--needs-check-line);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -48,83 +52,90 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+/* Type scale. Sizes are in rem so they follow the browser font-size setting.
+   Keep the names in sync with the `cn` config in lib/utils.ts. */
+@theme {
+  --text-page-title: 1.875rem; /* 30px */
+  --text-page-title--line-height: 1.2;
+  --text-page-title--font-weight: 700;
+
+  --text-section: 1.1875rem; /* 19px */
+  --text-section--line-height: 1.35;
+  --text-section--font-weight: 700;
+
+  --text-body: 0.9375rem; /* 15px */
+  --text-body--line-height: 1.5;
+
+  --text-reading: 1rem; /* 16px */
+  --text-reading--line-height: 1.65;
+
+  --text-caption: 0.8125rem; /* 13px */
+  --text-caption--line-height: 1.4;
+
+  /* Not `--text-input`: `text-input` is already the --input color utility. */
+  --text-field: 1rem; /* 16px */
+  --text-field--line-height: 1.5;
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+:root {
+  --background: #fbf9f4;
+  --foreground: #26302b;
+  --card: #ffffff;
+  --card-foreground: #26302b;
+  --popover: #ffffff;
+  --popover-foreground: #26302b;
+  --primary: #3b735a;
+  --primary-foreground: #ffffff;
+  --secondary: #f2eee6;
+  --secondary-foreground: #26302b;
+  --muted: #f2eee6;
+  --muted-foreground: #666c64;
+  --accent: #eaf2ec;
+  --accent-foreground: #3b735a;
+  /* Delete actions only. Finding severity has its own tokens below. */
+  --destructive: #b42318;
+  /* Decorative dividers and card outlines. */
+  --border: #ece6da;
+  /* Form control borders: darker than --border to reach 3:1 contrast. */
+  --input: #8a8578;
+  --ring: #3b735a;
+
+  --severity-avoid: #a1231b;
+  --severity-avoid-surface: #fce9e7;
+  --severity-avoid-border: #f1bdb7;
+  --severity-warning: #8a4b00;
+  --severity-warning-surface: #fdf1dc;
+  --severity-warning-border: #efcf95;
+  --severity-info: #1d4e89;
+  --severity-info-surface: #e9f1fb;
+  --severity-info-border: #bcd4ee;
+
+  /* Ingredient that is not in the database. */
+  --no-data: #4f545b;
+  --no-data-surface: #f1f2f3;
+  --no-data-border: #a9aeb5;
+
+  /* Recognized ingredient the AI was unsure about: row fill, wavy underline. */
+  --needs-check-surface: #fdf7eb;
+  --needs-check-line: #b26b00;
+
+  --radius: 0.25rem;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
+  }
+  body {
+    @apply bg-background text-body text-foreground;
+  }
+  /* iOS Safari zooms the page when a focused field is smaller than 16px. */
+  input,
+  select,
+  textarea {
+    @apply text-field;
   }
 }
