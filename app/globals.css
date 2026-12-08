@@ -2,8 +2,10 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Light theme only: there is no `dark` variant, so strip `dark:` classes from
-   generated shadcn/ui components. Left in, they follow the OS preference. */
+/* Light theme only. Nothing sets the .dark class, so `dark:` utilities in
+   generated shadcn/ui components stay inert. Without this line Tailwind would
+   apply them by OS preference. */
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --font-sans: var(--font-plus-jakarta-sans);
@@ -124,7 +126,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   html {
     @apply font-sans;
@@ -138,4 +140,14 @@
   textarea {
     @apply text-field;
   }
+}
+
+/* One focus indicator for every component: a solid outline with a 2px gap that
+   shows the surface behind it. Deliberately outside @layer: unlayered styles
+   beat the `outline-none` and `ring-ring/50` utilities in shadcn/ui components,
+   whose half-transparent ring doesn't reach 3:1 contrast. */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  --tw-ring-shadow: 0 0 #0000;
 }
