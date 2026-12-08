@@ -12,6 +12,23 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-non-null-assertion": "error",
     },
   },
+  {
+    files: ["**/*.{ts,tsx}"],
+    ignores: ["lib/utils.ts"],
+    rules: {
+      // shadcn/ui generates `import { cn } from "cn"`, which doesn't know our
+      // type scale and drops classes like `text-caption` when merging.
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            { name: "cn", message: "Import cn from @/lib/utils." },
+            { name: "cn/config", message: "Import cn from @/lib/utils." },
+          ],
+        },
+      ],
+    },
+  },
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
