@@ -63,7 +63,7 @@ Before saying a task is done: run `pnpm typecheck`, `pnpm lint` and the relevant
 app/
   (public)/            # landing, ingredient encyclopedia (no login)
   (auth)/              # sign-in
-  (app)/               # scan, shelf, routine — protected
+  (app)/               # scan, shelf, routine — protected after auth (not yet)
   api/                 # route handlers (streaming, webhooks only)
 proxy.ts               # Next 16 name for middleware
 lib/
@@ -77,7 +77,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 
 ## Next.js 16 rules
 
-- Server Components by default. Add `'use client'` only for interactivity (photo upload, ingredient editing, routine drag-n-drop) and keep client islands small. Only serializable props cross the boundary.
+- Server Components by default. Add `'use client'` only for interactivity (photo upload, ingredient editing, routine drag-n-drop) or browser-only state such as the current path, and keep client islands small. Only serializable props cross the boundary.
 - Data fetching: `async` Server Components, no `useEffect` fetching.
 - Mutations: Server Actions + Zod + `useActionState`. Route handlers only for streaming and external callers.
 - `middleware` is called `proxy` in Next 16 (`proxy.ts`). Proxy is a UX redirect, **not** the security boundary.
