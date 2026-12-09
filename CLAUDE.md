@@ -87,6 +87,39 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 - Use `loading.tsx`, `error.tsx`, `not-found.tsx`, `<Suspense>` deliberately; don't wrap everything.
 - Use `next/image` and `next/font`.
 
+## UI rules
+
+**Theme**
+- Colors, radius and type sizes live as tokens in `app/globals.css`. Never hardcode colors.
+- Light theme only. Plus Jakarta Sans only, no monospace.
+- `dark:` classes in generated shadcn components are inert (no `.dark` class is ever set). Leave them as generated; don't write new ones.
+- Radius: controls and badges `rounded-lg` (4px), cards and sheets `rounded-xl` (~6px). Don't use `rounded-md` / `rounded-sm` for new UI.
+- Type: use `text-page-title`, `text-section`, `text-body`, `text-reading`, `text-caption`, `text-field` (inputs). Not `text-sm` / `text-lg` etc.
+- Import `cn` only from `@/lib/utils`: its class merging is configured for our type scale. ESLint enforces this; after `shadcn add`, fix the generated `from "cn"` imports by hand.
+- Focus: rely on the theme-level focus ring (at least 3:1 contrast). Don't override it per component.
+
+**Findings**
+- Severity is ALWAYS color + icon + visible text label, never color alone:
+
+  | Severity | Icon | Label | Tokens |
+  |---|---|---|---|
+  | avoid | `OctagonX` | "Avoid together" | `severity-avoid` |
+  | warning | `TriangleAlert` | "Caution" | `severity-warning` |
+  | info | `Info` | "Note" | `severity-info` |
+
+- Order on screen: avoid → warning → info. Summaries count levels in words ("1 to avoid, 1 caution").
+- "No data" (ingredient not in our DB) is NOT a severity: `CircleHelp` icon, grey, dashed border, `no-data` tokens.
+- Green (`primary`) belongs to the brand and the "No conflicts found" state; it never marks a severity. `destructive` is for delete actions only.
+- Ingredient rows the AI was unsure about use `needs-check` tokens (light background, wavy underline), never severity colors.
+- Always label text written by AI (e.g. "Explanation · written by AI"). If it fails to load, findings computed by code stay visible.
+- Show the short disclaimer "Information only, not medical advice." under findings, in scan review and in the public footer. No modals or checkboxes before each check.
+
+**Layout**
+- Route groups `(public)` and `(app)` share the single root layout. Don't add another root layout: it forces full page reloads between groups.
+- Mobile first. From `md`: top nav instead of the bottom tab bar, dialog instead of bottom sheet.
+- Touch targets at least 44px. Inputs use a 16px font.
+- Bottom bars respect the safe area; use `dvh` for screen height. Page content must not hide behind the tab bar.
+
 ## Database rules
 
 - All DB access goes through `lib/db` and modules marked `import 'server-only'`. Never import DB code into client components.

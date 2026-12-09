@@ -36,6 +36,7 @@ Code is grouped by domain, not by technical layer. Unit tests sit next to the co
 ```
 app/               routes and layouts
   (public)/        pages that need no login
+  (app)/           the user's area: shelf, scan, routine (stubs, no login check yet)
 components/ui/     shadcn/ui components
 lib/
   db/              Drizzle client (server-only), schema, migrations
