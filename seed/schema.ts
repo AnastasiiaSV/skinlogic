@@ -15,6 +15,7 @@ const activeClassSchema = z.strictObject({
   slug: slugSchema,
   name: textSchema,
   description: textSchema.nullable().default(null),
+  usageNote: textSchema.nullable().default(null),
 });
 
 const ingredientSchema = z
@@ -75,7 +76,7 @@ const seedSchema = z
       }
 
       // INCI names are aliases too, so this also catches duplicate INCI names.
-      for (const alias of collectAliases(ingredient)) {
+      for (const { alias } of collectAliases(ingredient)) {
         if (ambiguousNames.has(alias)) {
           report(`"${slug}": "${alias}" is ambiguous and cannot be an alias`);
         }
@@ -105,16 +106,35 @@ export function parseSeed(input: unknown): SeedData {
   return result.data;
 }
 
-/** Every name the ingredient can be matched by, normalized and without repeats. */
+export interface SeedAlias {
+  /** The spelling shown to users, e.g. "Aqua/Water". */
+  label: string;
+  /** The normalized form that names are matched by. */
+  alias: string;
+}
+
+/** Every name the ingredient can be matched by, without repeated aliases. */
 export function collectAliases(
   ingredient: Pick<SeedIngredient, "inciName" | "commonName" | "aliases">,
-): string[] {
-  const names = [ingredient.inciName, ...ingredient.aliases];
+): SeedAlias[] {
+  // The order decides which spelling becomes the label: when two names normalize
+  // to the same alias, the first one wins.
+  const labels = [ingredient.inciName];
   if (ingredient.commonName !== null) {
-    names.push(ingredient.commonName);
+    labels.push(ingredient.commonName);
+  }
+  labels.push(...ingredient.aliases);
+
+  const byAlias = new Map<string, SeedAlias>();
+  for (const rawLabel of labels) {
+    const label = rawLabel.trim();
+    const alias = normalizeIngredientName(label);
+    if (!byAlias.has(alias)) {
+      byAlias.set(alias, { label, alias });
+    }
   }
 
-  return [...new Set(names.map(normalizeIngredientName))];
+  return [...byAlias.values()];
 }
 
 function findDuplicates(values: string[]): Set<string> {

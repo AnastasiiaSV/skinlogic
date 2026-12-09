@@ -21,6 +21,9 @@ export const activeClasses = pgTable("active_classes", {
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   description: text("description"),
+  // Practical advice on using the class (time of day, sun care). Never about
+  // combining it with other actives: that is what the conflict rules are for.
+  usageNote: text("usage_note"),
 });
 
 export const ingredients = pgTable(
@@ -82,6 +85,11 @@ export const ingredientAliases = pgTable(
       .notNull()
       .references(() => ingredients.id, { onDelete: "cascade" }),
     alias: text("alias").notNull().unique(),
+    // The original spelling shown to users, e.g. "Aqua/Water" or "GHK-Cu".
+    // No CHECK that ties alias to label: normalizeIngredientName also collapses
+    // inner spaces, which lower(btrim(label)) cannot express, so such a CHECK
+    // would reject correct rows. The seed derives alias from label (tested).
+    label: text("label").notNull(),
   },
   (table) => [
     check(

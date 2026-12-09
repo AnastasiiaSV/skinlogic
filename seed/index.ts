@@ -20,6 +20,7 @@ import { collectAliases, parseSeed, type SeedData } from "./schema";
 const activeClassContent = {
   name: activeClasses.name,
   description: activeClasses.description,
+  usageNote: activeClasses.usageNote,
 } satisfies Record<keyof Omit<ActiveClass, "id" | "slug">, PgColumn>;
 
 const ingredientContent = {
@@ -101,8 +102,9 @@ async function seed() {
       );
     await tx.insert(ingredientAliases).values(
       data.ingredients.flatMap((ingredient) =>
-        collectAliases(ingredient).map((alias) => ({
+        collectAliases(ingredient).map(({ label, alias }) => ({
           ingredientId: getId(ingredientIds, ingredient.slug),
+          label,
           alias,
         })),
       ),

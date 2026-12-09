@@ -108,19 +108,57 @@ describe("parseSeed", () => {
 });
 
 describe("collectAliases", () => {
-  it("adds the INCI and common names and removes repeats", () => {
+  it("adds the INCI and common names and removes repeated aliases", () => {
     const aliases = collectAliases({
       inciName: "Aqua",
       commonName: "Water",
       aliases: ["AQUA", "water ", "Eau"],
     });
 
-    expect(aliases.toSorted()).toEqual(["aqua", "eau", "water"]);
+    expect(aliases).toEqual([
+      { label: "Aqua", alias: "aqua" },
+      { label: "Water", alias: "water" },
+      { label: "Eau", alias: "eau" },
+    ]);
   });
 
   it("works without a common name", () => {
     expect(
       collectAliases({ inciName: "Squalane", commonName: null, aliases: [] }),
-    ).toEqual(["squalane"]);
+    ).toEqual([{ label: "Squalane", alias: "squalane" }]);
+  });
+
+  it("keeps the original spelling in the label", () => {
+    expect(
+      collectAliases({
+        inciName: "Copper Tripeptide-1",
+        commonName: null,
+        aliases: ["GHK-Cu", "Aqua/Water"],
+      }),
+    ).toEqual([
+      { label: "Copper Tripeptide-1", alias: "copper tripeptide-1" },
+      { label: "GHK-Cu", alias: "ghk-cu" },
+      { label: "Aqua/Water", alias: "aqua/water" },
+    ]);
+  });
+
+  it("keeps the first spelling when two names share an alias", () => {
+    expect(
+      collectAliases({
+        inciName: "Niacinamide",
+        commonName: "NIACINAMIDE",
+        aliases: ["niacinamide"],
+      }),
+    ).toEqual([{ label: "Niacinamide", alias: "niacinamide" }]);
+  });
+
+  it("trims the label and collapses inner spaces in the alias", () => {
+    expect(
+      collectAliases({
+        inciName: "Glycerin",
+        commonName: null,
+        aliases: [" Aqua  (Water) "],
+      }),
+    ).toContainEqual({ label: "Aqua  (Water)", alias: "aqua (water)" });
   });
 });
