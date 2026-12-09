@@ -96,3 +96,4 @@ erDiagram
 - [0004: Case-insensitive INCI uniqueness with an expression index](adr/0004-case-insensitive-inci-uniqueness.md)
 - [0005: Ingredient flags are separate from the active class](adr/0005-flags-orthogonal-to-active-class.md)
 - [0006: Prefer false alarms over missed conflicts](adr/0006-prefer-false-alarms.md)
+- [0007: Show finding severity with color, icon and label](adr/0007-finding-severity-color-icon-label.md)
