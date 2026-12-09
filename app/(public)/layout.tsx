@@ -7,6 +7,10 @@ import { getTranslations } from "next-intl/server";
 // TODO(not-found): the root app/not-found.tsx is outside both route groups, so
 // this layout won't wrap it. It must render the public header and footer itself,
 // and set a custom <title> for the 404.
+//
+// TODO(not-found): a 404 rendered at request time (e.g. an unknown ingredient
+// slug) is served as an error shell, with its markup only in the RSC payload.
+// Rewrite unknown slugs to a static 404 in proxy.ts, together with rate limiting.
 export default async function PublicLayout({ children }: LayoutProps<"/">) {
   const t = await getTranslations("Shell");
 
