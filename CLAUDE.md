@@ -8,7 +8,7 @@ Source of truth for product, architecture and stack: the SkinLogic brief (https:
 ## Working with me
 
 - Talk to me in **Ukrainian**. Code, comments, commit messages, README — in **English**.
-- The product UI and all content (seed descriptions, encyclopedia pages, AI explanations) are in **English**. No i18n in the MVP.
+- The product UI and all content (seed descriptions, encyclopedia pages, AI explanations) are in **English**. Only one locale in the MVP, but the code is i18n-ready (see ## i18n).
 - I'm a senior React/TypeScript engineer, new to Next.js App Router, backend in Next, and AI integration. Don't explain React/TS basics.
 - **Learning mode for new concepts.** The first time a Next.js / backend / AI concept appears (Server Components boundary, Server Action, `use cache`, streaming route handler, tool calling, transactions, etc.):
   - write the simplest correct version, with short comments prefixed `// Next.js:` / `// DB:` / `// AI:` that say *what happens and why*;
