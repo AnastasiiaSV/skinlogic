@@ -9,6 +9,8 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
+import type { IngredientFunction } from "@/lib/ingredients/functions";
+
 import type { ActiveClassId, IngredientAliasId, IngredientId } from "./ids";
 
 export const activeClasses = pgTable("active_classes", {
@@ -38,7 +40,12 @@ export const ingredients = pgTable(
     inciName: text("inci_name").notNull(),
     commonName: text("common_name"),
     description: text("description").notNull(),
-    functions: text("functions").array().notNull().default([]),
+    // Values are checked by the seed's Zod enum; $type only narrows the TS type.
+    functions: text("functions")
+      .array()
+      .notNull()
+      .default([])
+      .$type<IngredientFunction[]>(),
     // DB: RESTRICT blocks deleting a class that is in use. SET NULL would quietly
     // turn retinol into a non-active, and the routine check would miss conflicts.
     activeClassId: integer("active_class_id")

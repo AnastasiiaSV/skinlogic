@@ -2,12 +2,11 @@ import { z } from "zod";
 
 import { ingredientFunctionSchema } from "@/lib/ingredients/functions";
 import { normalizeIngredientName } from "@/lib/ingredients/normalize";
+import { slugPattern } from "@/lib/ingredients/slug";
 
 import { ambiguousNames } from "./data/ambiguous-names";
 
-const slugSchema = z
-  .string()
-  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "must be a kebab-case slug");
+const slugSchema = z.string().regex(slugPattern, "must be a kebab-case slug");
 const textSchema = z.string().trim().min(1);
 
 // Strict objects: a misspelled optional field is an error, not a silent default.

@@ -17,6 +17,10 @@ pnpm db:seed
 pnpm dev
 ```
 
+`pnpm build` reads the ingredient pages from the database: start Postgres and run `pnpm db:migrate` and `pnpm db:seed` first.
+
+<!-- TODO(ci): the build needs a Postgres service with migrations and seed applied before `next build`. -->
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)

@@ -10,6 +10,7 @@
 // so without this import the augmentation below has nothing to attach to.
 import type {} from "next-intl";
 import type { Locale } from "@/i18n/request";
+import type { IngredientFunction } from "@/lib/ingredients/functions";
 import type messages from "@/messages/en.json";
 
 declare module "next-intl" {
@@ -18,3 +19,11 @@ declare module "next-intl" {
     Messages: typeof messages;
   }
 }
+
+// en.json must label every ingredient function and nothing else. t(fn) alone
+// catches only a missing label; this also catches a label for a removed value.
+type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Assert<T extends true> = T;
+export type FunctionLabelsMatchSchema = Assert<
+  Equal<IngredientFunction, keyof (typeof messages)["IngredientFunctions"]>
+>;

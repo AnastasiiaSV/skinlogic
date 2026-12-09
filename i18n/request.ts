@@ -15,4 +15,7 @@ const locale: Locale = "en";
 export default getRequestConfig(async () => ({
   locale,
   messages: (await import(`../messages/${locale}.json`)).default,
+  // i18n: dates are formatted at build time. Without a fixed time zone, the
+  // date on a page would depend on the machine that built it.
+  timeZone: "UTC",
 }));

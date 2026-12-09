@@ -30,5 +30,52 @@
   },
   "Common": {
     "comingSoon": "Coming soon"
+  },
+  "IngredientPage": {
+    "inciName": "INCI: {name}",
+    "groups": {
+      "fragrance": "Fragrance",
+      "potentialIrritant": "Potential irritant"
+    },
+    "functionsTitle": "What it does in a formula",
+    "activeClassTitle": "Active ingredient class",
+    "usageNoteTitle": "How it is usually used",
+    "sameClassTitle": "Other ingredients in this class",
+    "notesTitle": "Good to know",
+    "notes": {
+      "fragrance": "Fragrance ingredients give a product its scent. They are among the most common causes of skin reactions to cosmetics, so people with sensitive skin often choose fragrance-free products.",
+      "irritant": "This ingredient can irritate some people's skin, especially with frequent use. How a product feels depends on the whole formula, not on one ingredient."
+    },
+    "labelsTitle": "Also appears on labels as",
+    "sourceTitle": "Source",
+    "cosingLink": "European Commission CosIng database",
+    "updated": "Updated {date, date, long}"
+  },
+  "IngredientNotFound": {
+    "title": "We don't have this ingredient yet",
+    "description": "It may be listed under another name, or we haven't added it yet.",
+    "browseLink": "Browse all ingredients"
+  },
+  "IngredientFunctions": {
+    "solvent": "Solvent",
+    "humectant": "Hydrating (humectant)",
+    "emollient": "Softening (emollient)",
+    "skin-conditioning": "Skin conditioning",
+    "skin-protecting": "Skin protecting",
+    "soothing": "Soothing",
+    "exfoliant": "Exfoliating",
+    "antioxidant": "Antioxidant",
+    "antimicrobial": "Antimicrobial",
+    "preservative": "Preservative",
+    "cleansing": "Cleansing",
+    "emulsifying": "Emulsifier (mixes oil and water)",
+    "viscosity-controlling": "Thickener",
+    "buffering": "pH adjuster",
+    "film-forming": "Film-forming",
+    "astringent": "Astringent",
+    "perfuming": "Adds scent"
+  },
+  "Disclaimer": {
+    "full": "SkinLogic explains cosmetic ingredients for general information. It is not medical advice and does not diagnose or treat any skin condition. Our data may be incomplete, and formulas and concentrations differ between products. If you have a skin condition or an allergy, or are pregnant or breastfeeding, talk to a doctor or pharmacist before changing your routine. Stop using a product if it causes a reaction."
   }
 }

@@ -137,8 +137,10 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 - NextIntlClientProvider is not set up yet. When the first Client Component
   needs t(), add the provider in the root layout and pass only the
   namespaces that client components use — never all messages.
-- createMessagesDeclaration is off. Turn it on when the first message
-  with ICU arguments ({count}, plurals) appears.
+- ICU arguments are type-checked: next-intl's createMessagesDeclaration
+  writes messages/en.d.json.ts (git-ignored) on next dev/build/typegen,
+  and TypeScript uses it instead of the inferred JSON type.
+  `pnpm typecheck` runs `next typegen` first, so the file is fresh.
 
 ## Database rules
 

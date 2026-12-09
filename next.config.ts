@@ -17,6 +17,13 @@ const nextConfig: NextConfig = {
 
 // i18n: the plugin points next-intl at ./i18n/request.ts (its default path),
 // so server APIs like getTranslations can load the locale and messages.
-const withNextIntl = createNextIntlPlugin();
+const withNextIntl = createNextIntlPlugin({
+  experimental: {
+    // i18n: on next dev/build/typegen, writes messages/en.d.json.ts with the
+    // exact message strings as types, so t() checks ICU arguments like {date}.
+    // A plain JSON import types every message as `string`.
+    createMessagesDeclaration: "./messages/en.json",
+  },
+});
 
 export default withNextIntl(nextConfig);

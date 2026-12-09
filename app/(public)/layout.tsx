@@ -5,7 +5,8 @@ import { getTranslations } from "next-intl/server";
 // layout without adding a URL segment: (public)/page.tsx is still "/".
 //
 // TODO(not-found): the root app/not-found.tsx is outside both route groups, so
-// this layout won't wrap it. It must render the public header and footer itself.
+// this layout won't wrap it. It must render the public header and footer itself,
+// and set a custom <title> for the 404.
 export default async function PublicLayout({ children }: LayoutProps<"/">) {
   const t = await getTranslations("Shell");
 
