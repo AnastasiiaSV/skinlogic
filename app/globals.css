@@ -124,6 +124,16 @@
   --radius: 0.25rem;
 }
 
+/* Page side padding. `viewportFit: "cover"` lets content run under the notch in
+   landscape, so the padding grows to the safe-area inset when there is one. */
+@utility px-page {
+  padding-inline: max(
+    1rem,
+    env(safe-area-inset-left),
+    env(safe-area-inset-right)
+  );
+}
+
 @layer base {
   * {
     @apply border-border outline-ring;
