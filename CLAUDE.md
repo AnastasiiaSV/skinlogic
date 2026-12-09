@@ -141,6 +141,9 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
   writes messages/en.d.json.ts (git-ignored) on next dev/build/typegen,
   and TypeScript uses it instead of the inferred JSON type.
   `pnpm typecheck` runs `next typegen` first, so the file is fresh.
+- `pnpm typecheck` uses `--incremental false`: en.json reaches components only
+  through module augmentation, so incremental tsc skips files whose messages
+  changed (a removed key or a renamed ICU argument passes unnoticed).
 
 ## Database rules
 
