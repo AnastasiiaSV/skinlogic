@@ -1,5 +1,7 @@
 # Install scripts stay off: these packages ship prebuilt binaries as optional dependencies.
 allowBuilds:
+  "@parcel/watcher": false
+  "@swc/core": false
   esbuild: false
   sharp: false
   unrs-resolver: false

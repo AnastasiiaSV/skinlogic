@@ -1,11 +1,14 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 
 // Next.js: a folder in parentheses is a route group. It gives its pages a shared
 // layout without adding a URL segment: (public)/page.tsx is still "/".
 //
 // TODO(not-found): the root app/not-found.tsx is outside both route groups, so
 // this layout won't wrap it. It must render the public header and footer itself.
-export default function PublicLayout({ children }: LayoutProps<"/">) {
+export default async function PublicLayout({ children }: LayoutProps<"/">) {
+  const t = await getTranslations("Shell");
+
   return (
     <>
       <header className="border-b bg-card">
@@ -14,15 +17,15 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
             href="/"
             className="inline-flex h-11 items-center rounded-lg text-section text-primary"
           >
-            SkinLogic
+            {t("brand")}
           </Link>
           {/* TODO(auth): add "Sign in" once the auth library is chosen. */}
-          <nav aria-label="Main">
+          <nav aria-label={t("mainNavLabel")}>
             <Link
               href="/ingredients"
               className="inline-flex h-11 items-center rounded-lg font-medium hover:text-primary"
             >
-              Ingredients
+              {t("nav.ingredients")}
             </Link>
           </nav>
         </div>
@@ -32,7 +35,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
       </main>
       <footer className="border-t pb-[env(safe-area-inset-bottom)]">
         <p className="mx-auto w-full max-w-160 px-page py-4 text-caption text-muted-foreground">
-          Information only, not medical advice.
+          {t("disclaimer")}
         </p>
       </footer>
     </>

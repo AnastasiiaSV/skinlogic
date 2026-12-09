@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { getLocale, getTranslations } from "next-intl/server";
 import "./globals.css";
 
 // Next.js: next/font downloads the font at build time and serves it from our
@@ -11,16 +12,21 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   weight: ["400", "500", "600", "700"],
 });
 
-// Next.js: `template` applies to child segments that set their own title;
-// `default` is used when they don't.
-export const metadata: Metadata = {
-  title: {
-    template: "%s · SkinLogic",
-    default: "SkinLogic",
-  },
-  description:
-    "Understand what is in your skincare and check your routine for conflicts.",
-};
+// Next.js: `generateMetadata` instead of a static `metadata` object, because
+// the strings come from an async call. `template` applies to child segments
+// that set their own title; `default` is used when they don't.
+export async function generateMetadata(): Promise<Metadata> {
+  // i18n: getTranslations is the async, server-only API. It works outside
+  // React components (here, in generateMetadata), where hooks can't run.
+  const t = await getTranslations("Metadata");
+  return {
+    title: {
+      template: t("titleTemplate"),
+      default: t("defaultTitle"),
+    },
+    description: t("description"),
+  };
+}
 
 // Next.js: separate from `metadata` because the browser needs these values for
 // the first paint. Metadata can be streamed in later; viewport can't.
@@ -31,9 +37,14 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // i18n: no NextIntlClientProvider yet: no Client Component calls t(). Once
+  // one does, add it here with only the namespaces it needs, because by default
+  // the provider serializes every message into the client payload.
+  const locale = await getLocale();
+
   return (
-    <html lang="en" className={`${plusJakartaSans.variable} antialiased`}>
+    <html lang={locale} className={`${plusJakartaSans.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col">{children}</body>
     </html>
   );

@@ -1,21 +1,26 @@
 import { FlaskConical, Library, ScanLine, SunMoon } from "lucide-react";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { NavLink } from "./nav-link";
 
+// Items hold a message key, not text: the label is resolved with t() at render.
+// `as const` keeps the keys literal, so t(`nav.${labelKey}`) is type-checked.
 const navItems = [
-  { href: "/shelf", label: "Shelf", Icon: Library },
-  { href: "/scan", label: "Scan", Icon: ScanLine },
-  { href: "/routine", label: "Routine", Icon: SunMoon },
+  { href: "/shelf", labelKey: "shelf", Icon: Library },
+  { href: "/scan", labelKey: "scan", Icon: ScanLine },
+  { href: "/routine", labelKey: "routine", Icon: SunMoon },
   // TODO(auth): /ingredients is in (public), so this link leaves the app
   // navigation behind. Once there are sessions, the (public) header should show
   // app navigation to signed-in users.
-  { href: "/ingredients", label: "Ingredients", Icon: FlaskConical },
-];
+  { href: "/ingredients", labelKey: "ingredients", Icon: FlaskConical },
+] as const;
 
 // TODO(auth): this group is NOT protected yet, anyone can open these pages.
 // A check in this layout won't be enough either: layouts don't re-run on
 // navigation, so pages and Server Actions must check the session themselves.
-export default function AppLayout({ children }: LayoutProps<"/">) {
+export default async function AppLayout({ children }: LayoutProps<"/">) {
+  const t = await getTranslations("Shell");
+
   return (
     <>
       {/* One nav for all widths: a bottom tab bar on phones, a top bar from md. */}
@@ -25,15 +30,17 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             href="/"
             className="hidden h-11 items-center rounded-lg text-section text-primary md:inline-flex"
           >
-            SkinLogic
+            {t("brand")}
           </Link>
-          <nav aria-label="Main">
+          <nav aria-label={t("mainNavLabel")}>
             <ul className="flex gap-1 p-1 md:p-0">
-              {navItems.map(({ href, label, Icon }) => (
+              {navItems.map(({ href, labelKey, Icon }) => (
                 <li key={href} className="flex-1 md:flex-none">
                   <NavLink href={href}>
                     <Icon aria-hidden className="size-5" />
-                    {label}
+                    {/* i18n: translated on the server; the client NavLink
+                        receives finished text, so it needs no i18n context. */}
+                    {t(`nav.${labelKey}`)}
                   </NavLink>
                 </li>
               ))}

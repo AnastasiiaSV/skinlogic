@@ -121,6 +121,25 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 - Buttons: on phones use `default` / `lg` (44px). Use `xs` / `sm` (and `icon-xs` / `icon-sm`) only from `md` up, or where the hit area is expanded to at least 44px.
 - Bottom bars respect the safe area; use `dvh` for screen height. Page content must not hide behind the tab bar.
 
+## i18n
+- No hardcoded user-facing strings in components, metadata or error pages.
+  Use next-intl: `getTranslations` in Server Components and `generateMetadata`,
+  `useTranslations` in Client Components.
+- Messages live in `messages/en.json`, namespaced by feature
+  (e.g. `IngredientPage`, `Shell`, `Severity`). Keys are type-checked.
+- Locale is the constant `'en'` in `i18n/request.ts`. Do not read it from
+  cookies or headers — that would make static pages dynamic.
+- Domain logic (conflict rules, routine checks) returns codes + params,
+  never display text. Text is composed in the UI layer via `t()`.
+- Functions that call the LLM accept a `locale` parameter (always `'en'` for now).
+- Data from the DB (descriptions, usage notes) stays in English columns for MVP;
+  logic relies on `slug`/`id`, never on display text.
+- NextIntlClientProvider is not set up yet. When the first Client Component
+  needs t(), add the provider in the root layout and pass only the
+  namespaces that client components use — never all messages.
+- createMessagesDeclaration is off. Turn it on when the first message
+  with ICU arguments ({count}, plurals) appears.
+
 ## Database rules
 
 - All DB access goes through `lib/db` and modules marked `import 'server-only'`. Never import DB code into client components.

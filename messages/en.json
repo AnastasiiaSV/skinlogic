@@ -1,0 +1,34 @@
+{
+  "Metadata": {
+    "titleTemplate": "%s · SkinLogic",
+    "defaultTitle": "SkinLogic",
+    "description": "Understand what is in your skincare and check your routine for conflicts."
+  },
+  "Shell": {
+    "brand": "SkinLogic",
+    "mainNavLabel": "Main",
+    "nav": {
+      "shelf": "Shelf",
+      "scan": "Scan",
+      "routine": "Routine",
+      "ingredients": "Ingredients"
+    },
+    "disclaimer": "Information only, not medical advice."
+  },
+  "HomePage": {
+    "title": "SkinLogic",
+    "tagline": "Understand what is in your skincare and check your routine for conflicts."
+  },
+  "ShelfPage": {
+    "title": "Shelf"
+  },
+  "ScanPage": {
+    "title": "Scan"
+  },
+  "RoutinePage": {
+    "title": "Routine"
+  },
+  "Common": {
+    "comingSoon": "Coming soon"
+  }
+}
