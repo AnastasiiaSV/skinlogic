@@ -6,7 +6,11 @@ import {
   type IngredientListEntry,
   searchIngredients,
 } from "@/lib/ingredients/queries";
-import { parseSearchQuery } from "@/lib/ingredients/search";
+import {
+  getSearchMode,
+  parseSearchQuery,
+  SEARCH_MIN_QUERY_LENGTH,
+} from "@/lib/ingredients/search";
 
 import { IngredientListItem } from "./ingredient-list-item";
 
@@ -49,9 +53,13 @@ async function ResultList({
 }) {
   const t = await getTranslations("IngredientsPage");
 
+  const mode = getSearchMode(query);
   let status: string;
-  if (query === "") {
+  if (mode === "browse") {
     status = t("count", { count: ingredients.length });
+  } else if (mode === "tooShort") {
+    // searchIngredients returned the full list.
+    status = t("queryTooShort", { min: SEARCH_MIN_QUERY_LENGTH });
   } else if (ingredients.length === 0) {
     status = t("noResults", { query });
   } else {

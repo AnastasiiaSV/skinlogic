@@ -1,6 +1,7 @@
 /**
  * Measures the encyclopedia search with EXPLAIN ANALYZE, on the seed data and
- * on synthetic data, and writes a markdown report:
+ * on synthetic data, with and without the trigram index, and writes a
+ * markdown report:
  *
  *   pnpm db:explain-search docs/perf/<report>.md
  *
@@ -11,30 +12,86 @@ import "@/lib/env/load";
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { performance } from "node:perf_hooks";
 
 import { sql, type SQL } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
 import { db } from "@/lib/db";
+import { ingredientAliases } from "@/lib/db/schema";
 import { env } from "@/lib/env";
+import { displayName } from "@/lib/ingredients/display";
 import { normalizeIngredientName } from "@/lib/ingredients/normalize";
-import { buildIngredientSearchQuery } from "@/lib/ingredients/search-query";
+import {
+  escapeLikePattern,
+  getSearchMode,
+  rankSearchResults,
+  SEARCH_MIN_QUERY_LENGTH,
+} from "@/lib/ingredients/search";
+import {
+  buildIngredientSearchQuery,
+  searchRowsSchema,
+} from "@/lib/ingredients/search-query";
 
 import { assertLocalDatabaseUrl } from "./local-database";
 
-const SEARCH_QUERIES = [
+/**
+ * `expectedSlugs`: every slug the search must return on the seed, in order.
+ * The script fails otherwise: a regression check of the SQL until there are
+ * tests against a database.
+ */
+const SEARCH_QUERIES: readonly {
+  query: string;
+  kind: string;
+  expectedSlugs?: string[];
+}[] = [
   { query: "niacinamide", kind: "exact" },
-  { query: "sodium hya", kind: "prefix" },
+  {
+    query: "sodium hya",
+    kind: "prefix",
+    // Not the other "sodium …" aliases: similarity is only a fallback.
+    expectedSlugs: ["sodium-hyaluronate"],
+  },
   { query: "glycer", kind: "substring, many matches" },
   { query: "hydrogenated castor", kind: "several words" },
   { query: "qzx", kind: "no match" },
   { query: "ac", kind: "2 characters" },
   { query: "a", kind: "1 character" },
-  { query: "niacinamid", kind: "typo, found as a substring" },
-  { query: "salicilic", kind: "typo, not found" },
-] as const;
+  {
+    query: "niacinamid",
+    kind: "typo: missing letter",
+    expectedSlugs: ["niacinamide"],
+  },
+  {
+    query: "salicilic",
+    kind: "typo: i for y",
+    expectedSlugs: ["salicylic-acid"],
+  },
+  {
+    query: "hyaluronik acid",
+    kind: "typo: k for c",
+    expectedSlugs: ["hyaluronic-acid"],
+  },
+];
 
+/** Queries for the comparison of similarity operators and thresholds. */
+const THRESHOLD_QUERIES = [
+  "niacinamide",
+  "sodium hya",
+  "glycer",
+  "hydrogenated castor",
+  "qzx",
+  "niacinamid",
+  "salicilic",
+  "hyaluronik acid",
+  "retinol",
+  "vitamin c",
+  "panthenl",
+];
+
+const TOP_SLUGS = 5;
 const WARMUP_RUNS = 1;
 const MEASURED_RUNS = 5;
 
@@ -57,13 +114,22 @@ const INCI_FRAGMENTS = [
   "xanthan", "gum", "chloride",
 ]; // prettier-ignore
 
+/** Must match the index in lib/db/schema.ts; checked when it is rebuilt. */
+const SEARCH_INDEX = "ingredient_aliases_alias_trgm_idx";
+
+const STRICT_THRESHOLD_SETTING = "pg_trgm.strict_word_similarity_threshold";
+const WORD_THRESHOLD_SETTING = "pg_trgm.word_similarity_threshold";
+
 type Connection = NodePgDatabase;
+
+// Renders SQL objects to text and parameters, the way the driver sends them.
+const dialect = new PgDialect();
 
 async function main() {
   const reportPath = process.argv[2];
   if (reportPath === undefined) {
     throw new Error(
-      "Usage: pnpm db:explain-search <report.md>, e.g. docs/perf/search-0-baseline.md",
+      "Usage: pnpm db:explain-search <report.md>, e.g. docs/perf/search-1-trgm.md",
     );
   }
 
@@ -87,7 +153,7 @@ async function main() {
       measurement = await measure(conn);
     } finally {
       // No COMMIT anywhere in this script: whatever happened above, every row
-      // it inserted is discarded here.
+      // it inserted is discarded here, and the dropped index comes back.
       await conn.execute(sql`rollback`);
       // DB: ROLLBACK leaves the inserted rows behind as dead tuples and the
       // indexes grown by 100 000 entries, and the ANALYZE inside the
@@ -117,10 +183,14 @@ async function main() {
 
 interface Measurement {
   postgresVersion: string;
-  searchSql: string;
-  real: DatasetResult;
-  synthetic: DatasetResult;
+  strictThreshold: string;
+  sampleQuery: { sql: string; params: unknown[] };
+  realWithIndex: DatasetResult;
+  realWithoutIndex: DatasetResult;
+  syntheticWithoutIndex: DatasetResult;
+  syntheticWithIndex: DatasetResult;
   indexBuilds: IndexBuild[];
+  thresholdComparison: ThresholdComparison;
 }
 
 interface DatasetResult {
@@ -133,45 +203,105 @@ async function measure(conn: Connection): Promise<Measurement> {
     .array(z.object({ version: z.string() }))
     .parse((await conn.execute(sql`select version()`)).rows);
 
-  const real = await measureDataset(conn);
+  // DB: Postgres loads the pg_trgm library on its first function call; until
+  // then its settings (the thresholds) do not exist for current_setting().
+  await conn.execute(sql`select strict_word_similarity('', '')`);
+  const strictThreshold = await currentSetting(conn, STRICT_THRESHOLD_SETTING);
 
-  await dropSearchIndexes();
+  const realWithIndex = await measureDataset(conn, { topSlugs: true });
+  const thresholdComparison = await compareThresholds(conn);
+
+  const searchIndexDefinition = await readSearchIndexDefinition(conn);
+  await dropSearchIndexes(conn);
+  const realWithoutIndex = await measureDataset(conn);
+
   await insertSyntheticData(conn);
-  const indexBuilds = await createSearchIndexes();
   await conn.execute(sql`analyze ingredients, ingredient_aliases`);
+  const syntheticWithoutIndex = await measureDataset(conn);
 
-  const synthetic = await measureDataset(conn);
+  const indexBuilds = await createSearchIndexes(conn, searchIndexDefinition);
+  await conn.execute(sql`analyze ingredients, ingredient_aliases`);
+  const syntheticWithIndex = await measureDataset(conn);
+
   const expected = {
-    ingredients: real.stats.counts.ingredients + SYNTHETIC_INGREDIENTS,
-    aliases: real.stats.counts.aliases + SYNTHETIC_ALIASES,
+    ingredients: realWithIndex.stats.counts.ingredients + SYNTHETIC_INGREDIENTS,
+    aliases: realWithIndex.stats.counts.aliases + SYNTHETIC_ALIASES,
   };
+  const actual = syntheticWithIndex.stats.counts;
   if (
-    synthetic.stats.counts.ingredients !== expected.ingredients ||
-    synthetic.stats.counts.aliases !== expected.aliases
+    actual.ingredients !== expected.ingredients ||
+    actual.aliases !== expected.aliases
   ) {
     throw new Error(
-      `Expected ${JSON.stringify(expected)} rows after the synthetic insert, got ${JSON.stringify(synthetic.stats.counts)}`,
+      `Expected ${JSON.stringify(expected)} rows after the synthetic insert, got ${JSON.stringify(actual)}`,
     );
   }
 
   return {
     postgresVersion: versionRows[0]?.version ?? "unknown",
-    searchSql: buildIngredientSearchQuery("x").toSQL().sql,
-    real,
-    synthetic,
+    strictThreshold,
+    sampleQuery: dialect.sqlToQuery(buildIngredientSearchQuery("salicilic")),
+    realWithIndex,
+    realWithoutIndex,
+    syntheticWithoutIndex,
+    syntheticWithIndex,
     indexBuilds,
+    thresholdComparison,
   };
 }
 
-async function measureDataset(conn: Connection): Promise<DatasetResult> {
+async function measureDataset(
+  conn: Connection,
+  { topSlugs = false }: { topSlugs?: boolean } = {},
+): Promise<DatasetResult> {
   const stats = await readDatasetStats(conn);
   const aliasIndexNames = new Set(stats.aliasIndexes.map(({ name }) => name));
 
   const queries: QueryResult[] = [];
-  for (const { query, kind } of SEARCH_QUERIES) {
-    queries.push(await measureQuery(conn, query, kind, aliasIndexNames));
+  for (const { query, kind, expectedSlugs } of SEARCH_QUERIES) {
+    const result = await measureQuery(conn, query, kind, aliasIndexNames);
+    if (topSlugs) {
+      result.topSlugs = await searchTopSlugs(conn, query);
+      if (
+        expectedSlugs !== undefined &&
+        result.topSlugs?.join() !== expectedSlugs.join()
+      ) {
+        throw new Error(
+          `"${query}" found ${JSON.stringify(result.topSlugs)}, expected ${JSON.stringify(expectedSlugs)}`,
+        );
+      }
+    }
+    queries.push(result);
   }
   return { stats, queries };
+}
+
+/**
+ * The first slugs the encyclopedia shows for the query: the same statement and
+ * ranking as searchIngredients. Null for a query the app does not search.
+ */
+async function searchTopSlugs(
+  conn: Connection,
+  rawQuery: string,
+): Promise<string[] | null> {
+  if (getSearchMode(rawQuery) !== "search") {
+    return null;
+  }
+  const normalizedQuery = normalizeIngredientName(rawQuery);
+  const result = await conn.execute(
+    buildIngredientSearchQuery(normalizedQuery),
+  );
+  const rows = searchRowsSchema.parse(result.rows);
+  return rankSearchResults(
+    rows.map((row) => ({
+      alias: row.alias,
+      score: row.score,
+      entry: { slug: row.slug, name: displayName(row) },
+    })),
+    normalizedQuery,
+  )
+    .slice(0, TOP_SLUGS)
+    .map(({ slug }) => slug);
 }
 
 // --- Synthetic data -------------------------------------------------------
@@ -235,22 +365,172 @@ async function insertSyntheticData(conn: Connection): Promise<void> {
 
 // A GIN index that exists during a bulk insert does not take the new entries
 // into its main structure: with fastupdate they queue in a pending list, and
-// queries right after the insert would scan that list too. Search indexes are
+// queries right after the insert would scan that list too. The search index is
 // therefore dropped before the synthetic insert and built after it, which also
-// measures the build. The search has no such index yet, so both are no-ops.
+// measures the build. ROLLBACK brings the original index back.
 
 interface IndexBuild {
   name: string;
   durationMs: number;
+  size: string;
 }
 
-async function dropSearchIndexes(): Promise<void> {
-  // No search index yet.
+/** Fails if the index is missing: the report would otherwise be "with index" in name only. */
+async function readSearchIndexDefinition(conn: Connection): Promise<string> {
+  const result = await conn.execute(
+    sql`select pg_get_indexdef(to_regclass(${SEARCH_INDEX})) as definition`,
+  );
+  const [row] = z
+    .tuple([z.object({ definition: z.string().nullable() })])
+    .parse(result.rows);
+  if (row.definition === null) {
+    throw new Error(`Index ${SEARCH_INDEX} not found: run pnpm db:migrate`);
+  }
+  return row.definition;
 }
 
-async function createSearchIndexes(): Promise<IndexBuild[]> {
-  // No search index yet.
-  return [];
+async function dropSearchIndexes(conn: Connection): Promise<void> {
+  await conn.execute(sql`drop index ${sql.identifier(SEARCH_INDEX)}`);
+}
+
+async function createSearchIndexes(
+  conn: Connection,
+  expectedDefinition: string,
+): Promise<IndexBuild[]> {
+  const startedAt = performance.now();
+  // The same index as the migration; the definition check below catches drift.
+  await conn.execute(sql`
+    create index ${sql.identifier(SEARCH_INDEX)}
+    on ${ingredientAliases} using gin (${sql.identifier(ingredientAliases.alias.name)} gin_trgm_ops)
+  `);
+  const durationMs = performance.now() - startedAt;
+
+  const definition = await readSearchIndexDefinition(conn);
+  if (definition !== expectedDefinition) {
+    throw new Error(
+      `The rebuilt index differs from the migrated one:\n  ${definition}\n  ${expectedDefinition}`,
+    );
+  }
+
+  const sizeRows = await conn.execute(
+    sql`select pg_size_pretty(pg_relation_size(to_regclass(${SEARCH_INDEX}))) as size`,
+  );
+  const [{ size }] = z
+    .tuple([z.object({ size: z.string() })])
+    .parse(sizeRows.rows);
+
+  return [{ name: SEARCH_INDEX, durationMs, size }];
+}
+
+// --- Thresholds -----------------------------------------------------------
+
+interface ThresholdVariant {
+  label: string;
+  setting: string;
+  threshold: string;
+  matches: (query: string) => SQL;
+  similarity: (query: string) => SQL;
+}
+
+const alias = ingredientAliases.alias;
+
+/** The variants considered for the fuzzy part of the search; the last one is used. */
+const THRESHOLD_VARIANTS: ThresholdVariant[] = [
+  {
+    label: "`<%`, 0.6 (default)",
+    setting: WORD_THRESHOLD_SETTING,
+    threshold: "0.6",
+    matches: (query) => sql`${query} <% ${alias}`,
+    similarity: (query) => sql`word_similarity(${query}, ${alias})`,
+  },
+  {
+    label: "`<%`, 0.5",
+    setting: WORD_THRESHOLD_SETTING,
+    threshold: "0.5",
+    matches: (query) => sql`${query} <% ${alias}`,
+    similarity: (query) => sql`word_similarity(${query}, ${alias})`,
+  },
+  {
+    label: "`<<%` strict, 0.5 (default, used)",
+    setting: STRICT_THRESHOLD_SETTING,
+    threshold: "0.5",
+    matches: (query) => sql`${query} <<% ${alias}`,
+    similarity: (query) => sql`strict_word_similarity(${query}, ${alias})`,
+  },
+];
+
+interface ThresholdComparison {
+  variants: string[];
+  /** Per query, per variant: the similar aliases that do not contain the query. */
+  rows: { query: string; matches: string[][] }[];
+}
+
+/**
+ * Which aliases each variant adds on the real data beyond LIKE. Thresholds
+ * are set with set_config(…, true), which lasts until the end of the
+ * transaction; the original values are restored afterwards, so the
+ * measurements that follow use the defaults.
+ */
+async function compareThresholds(
+  conn: Connection,
+): Promise<ThresholdComparison> {
+  const settings = [...new Set(THRESHOLD_VARIANTS.map((v) => v.setting))];
+  const originals = new Map<string, string>();
+  for (const setting of settings) {
+    originals.set(setting, await currentSetting(conn, setting));
+  }
+
+  const rows: ThresholdComparison["rows"] = THRESHOLD_QUERIES.map((query) => ({
+    query,
+    matches: [],
+  }));
+  for (const variant of THRESHOLD_VARIANTS) {
+    await setLocal(conn, variant.setting, variant.threshold);
+    for (const row of rows) {
+      row.matches.push(await similarAliases(conn, row.query, variant));
+    }
+  }
+
+  for (const [setting, value] of originals) {
+    await setLocal(conn, setting, value);
+  }
+
+  return { variants: THRESHOLD_VARIANTS.map((v) => v.label), rows };
+}
+
+async function similarAliases(
+  conn: Connection,
+  rawQuery: string,
+  variant: ThresholdVariant,
+): Promise<string[]> {
+  const query = normalizeIngredientName(rawQuery);
+  const result = await conn.execute(sql`
+    select ${alias} as alias, ${variant.similarity(query)} as score
+    from ${ingredientAliases}
+    where ${variant.matches(query)}
+      and ${alias} not like ${`%${escapeLikePattern(query)}%`}
+    order by score desc, alias
+  `);
+  return z
+    .array(z.object({ alias: z.string(), score: z.number() }))
+    .parse(result.rows)
+    .map((row) => `${row.alias} (${row.score.toFixed(2)})`);
+}
+
+async function currentSetting(
+  conn: Connection,
+  setting: string,
+): Promise<string> {
+  const result = await conn.execute(
+    sql`select current_setting(${setting}) as value`,
+  );
+  const [row] = z.tuple([z.object({ value: z.string() })]).parse(result.rows);
+  return row.value;
+}
+
+async function setLocal(conn: Connection, setting: string, value: string) {
+  // DB: set_config(…, true) is SET LOCAL: the value ends with the transaction.
+  await conn.execute(sql`select set_config(${setting}, ${value}, true)`);
 }
 
 // --- Measuring one query --------------------------------------------------
@@ -261,6 +541,7 @@ interface PlanNode {
   "Relation Name"?: string;
   "Index Name"?: string;
   "Actual Rows": number;
+  "Actual Loops": number;
   "Shared Hit Blocks": number;
   "Shared Read Blocks": number;
   Filter?: string;
@@ -276,6 +557,7 @@ const planNodeSchema: z.ZodType<PlanNode> = z.lazy(() =>
     "Relation Name": z.string().optional(),
     "Index Name": z.string().optional(),
     "Actual Rows": z.number(),
+    "Actual Loops": z.number(),
     "Shared Hit Blocks": z.number(),
     "Shared Read Blocks": z.number(),
     Filter: z.string().optional(),
@@ -311,6 +593,8 @@ interface QueryResult {
   sharedHit: number;
   sharedRead: number;
   textPlan: string;
+  /** Only for the real data with the index; null when the app does not search the query. */
+  topSlugs?: string[] | null;
 }
 
 async function measureQuery(
@@ -320,11 +604,9 @@ async function measureQuery(
   aliasIndexNames: ReadonlySet<string>,
 ): Promise<QueryResult> {
   const normalizedQuery = normalizeIngredientName(rawQuery);
-  const searchQuery = buildIngredientSearchQuery(normalizedQuery);
-  const pattern = String(searchQuery.toSQL().params[0]);
-  // The SQL object, not a string: it keeps the pattern as a bound parameter,
-  // so Postgres receives the exact statement and parameters the app sends.
-  const statement = searchQuery.getSQL();
+  // The SQL object keeps the values as bound parameters, so Postgres receives
+  // the exact statement and parameters the app sends.
+  const statement = buildIngredientSearchQuery(normalizedQuery);
 
   for (let i = 0; i < WARMUP_RUNS; i++) {
     await explainJson(conn, statement);
@@ -335,7 +617,7 @@ async function measureQuery(
   }
 
   for (const run of runs) {
-    assertCustomPlan(run.Plan, pattern, rawQuery);
+    assertCustomPlan(run.Plan, normalizedQuery);
   }
 
   // Rows, plan shape and buffers come from the run with the median execution time.
@@ -381,30 +663,47 @@ async function explainText(conn: Connection, statement: SQL): Promise<string> {
 }
 
 /**
- * The LIKE selectivity estimate depends on the pattern, so the plan must be a
- * custom plan, built for the actual parameter value. node-postgres sends an
- * unnamed prepared statement, which Postgres plans at bind time with the
- * values; then the plan shows the pattern as a literal. A generic plan would
- * show $1 instead.
+ * Selectivity estimates depend on the values, so the plan must be a custom
+ * plan, built for the actual parameters. node-postgres sends an unnamed
+ * prepared statement, which Postgres plans at bind time with the values; then
+ * the plan shows them as literals. A generic plan would show $1, $2 instead.
+ *
+ * Checks the LIKE pattern and, from SEARCH_MIN_QUERY_LENGTH characters, the
+ * operand of the similarity operator. Postgres may flip the operator for an
+ * index (`alias %>> 'q'` instead of `'q' <<% alias`), so only the literal is
+ * looked for.
  */
-function assertCustomPlan(plan: PlanNode, pattern: string, query: string) {
+function assertCustomPlan(plan: PlanNode, normalizedQuery: string) {
   const conditions = planNodes(plan).flatMap((node) =>
     [node.Filter, node["Index Cond"], node["Recheck Cond"]].filter(
       (condition) => condition !== undefined,
     ),
   );
+  const fail = (problem: string) => {
+    throw new Error(
+      `${problem} in the plan for "${normalizedQuery}": ${conditions.join("; ")}`,
+    );
+  };
 
   if (conditions.some((condition) => /\$\d/.test(condition))) {
-    throw new Error(`Generic plan for "${query}": ${conditions.join("; ")}`);
+    fail("Generic plan");
   }
-  if (!conditions.some((condition) => condition.includes(`'${pattern}'`))) {
-    throw new Error(
-      `The plan for "${query}" does not show the pattern '${pattern}': ${conditions.join("; ")}`,
-    );
+  const literals = [`'%${escapeLikePattern(normalizedQuery)}%'::text`];
+  if (normalizedQuery.length >= SEARCH_MIN_QUERY_LENGTH) {
+    literals.push(`'${normalizedQuery}'::text`);
+  }
+  for (const literal of literals) {
+    if (!conditions.some((condition) => condition.includes(literal))) {
+      fail(`No ${literal}`);
+    }
   }
 }
 
-/** The nodes that read ingredient_aliases, e.g. "Bitmap Heap Scan → Bitmap Index Scan (idx)". */
+/**
+ * The nodes that read ingredient_aliases, e.g.
+ * "Bitmap Heap Scan → Bitmap Index Scan (idx) → Seq Scan (never executed)".
+ * A node that never ran is one the One-Time Filter skipped.
+ */
 function aliasAccessPath(
   plan: PlanNode,
   aliasIndexNames: ReadonlySet<string>,
@@ -413,6 +712,8 @@ function aliasAccessPath(
     .filter(
       (node) =>
         node["Relation Name"] === "ingredient_aliases" ||
+        node["Node Type"] === "BitmapOr" ||
+        node["Node Type"] === "BitmapAnd" ||
         (node["Index Name"] !== undefined &&
           aliasIndexNames.has(node["Index Name"])),
     )
@@ -420,7 +721,8 @@ function aliasAccessPath(
       const parallel = node["Parallel Aware"] === true ? "Parallel " : "";
       const index =
         node["Index Name"] === undefined ? "" : ` (${node["Index Name"]})`;
-      return `${parallel}${node["Node Type"]}${index}`;
+      const skipped = node["Actual Loops"] === 0 ? " (never executed)" : "";
+      return `${parallel}${node["Node Type"]}${index}${skipped}`;
     })
     .join(" → ");
 }
@@ -520,7 +822,8 @@ async function readDatasetStats(conn: Connection): Promise<DatasetStats> {
 // --- Report ---------------------------------------------------------------
 
 function renderReport(measurement: Measurement, counts: RowCounts): string {
-  const { real, synthetic } = measurement;
+  const real = measurement.realWithIndex;
+  const synthetic = measurement.syntheticWithIndex;
 
   return `# Encyclopedia search: EXPLAIN ANALYZE
 
@@ -528,6 +831,7 @@ Generated by \`pnpm db:explain-search\` (scripts/explain-search.ts).
 
 - **Date:** ${new Date().toISOString()}
 - **Postgres:** ${measurement.postgresVersion}
+- **Similarity:** \`<<%\` (strict_word_similarity), \`${STRICT_THRESHOLD_SETTING}\` = ${measurement.strictThreshold}
 - **Real data (seed):** ${formatCounts(real.stats.counts)}
 - **Synthetic data:** the seed plus ${SYNTHETIC_INGREDIENTS.toLocaleString("en")} ingredients with ${ALIASES_PER_INGREDIENT} aliases each: ${formatCounts(synthetic.stats.counts)}
 - **Runs:** ${WARMUP_RUNS} warm-up and ${MEASURED_RUNS} measured runs of \`EXPLAIN (ANALYZE, BUFFERS)\` per query. Execution time is the median; rows, access path and buffers come from the median run; planning time is the median of all runs.
@@ -539,40 +843,93 @@ Generated by \`pnpm db:explain-search\` (scripts/explain-search.ts).
 > transaction (it always rolls back): their pages are not all-visible, and
 > every row's visibility is checked against the transaction, which a
 > committed table would not need.
+>
+> **Short queries.** The app does not send queries under
+> ${SEARCH_MIN_QUERY_LENGTH} characters to the database (marked "not sent" below).
+> They are measured for comparison with the baseline; for them the statement
+> has only the LIKE condition.
+>
+> **Why the index helps selective queries most.** Buffers count the 8 kB pages
+> a query touched, which is steadier than milliseconds. A trigram index
+> replaces reading the whole table with reading the index, but every alias it
+> finds is still read from the table (Bitmap Heap Scan) and joined. A query
+> that matches a few rows touches a few pages; one that matches thousands
+> still reads most of the table, so its buffers and time barely drop. On the
+> synthetic data, built from only ${INCI_FRAGMENTS.length} words, a substring
+> such as \`glycer\` matches about one alias in eight, so its rows are spread
+> over nearly every page: the planner, which costs plans in pages, finds the
+> index and the sequential scan about equal, and either way the time stays
+> close to the baseline.
 
 ## Query
 
-The statement \`searchIngredients\` sends, built by \`buildIngredientSearchQuery\`:
+The statement \`searchIngredients\` sends, built by \`buildIngredientSearchQuery\`,
+shown for \`salicilic\`. The first branch finds the aliases that contain the
+query; the second, similar aliases, runs only when the first found nothing.
+Its \`not exists\` is an InitPlan with a One-Time Filter, so after a LIKE
+match the plans below show that branch as "never executed".
 
 \`\`\`sql
-${measurement.searchSql}
+${measurement.sampleQuery.sql.trim()}
 \`\`\`
 
-\`$1\` is \`%<query>%\`: the normalized query with LIKE wildcards escaped.
+Parameters: ${measurement.sampleQuery.params.map((param) => `\`${String(param)}\``).join(", ")}.
 "Rows" below are the alias matches the statement returns, before ranking and
 the 50-result cap in TypeScript.
 
-Each plan is checked to be a custom plan: its LIKE condition shows the
-pattern as a literal, not \`$1\`, so the planner estimated selectivity for the
-actual value.
-${renderIndexBuilds(measurement.indexBuilds)}
-## Real data (seed)
+Each plan is checked to be a custom plan: its conditions show the LIKE
+pattern and the similarity operand as literals, not \`$1\`, so the planner
+estimated selectivity for the actual values.
+
+## Index build on the synthetic data
+
+The search index is dropped before the synthetic insert and built after it.
+
+| Index | CREATE INDEX, ms | Size |
+|---|---:|---:|
+${measurement.indexBuilds.map((build) => `| \`${build.name}\` | ${build.durationMs.toFixed(0)} | ${build.size} |`).join("\n")}
+
+## Real data (seed), with the index
 
 ${renderDataset(real)}
 
-## Synthetic data
+## Real data (seed), without the index
+
+${renderDataset(measurement.realWithoutIndex)}
+
+## Synthetic data, without the index
+
+${renderDataset(measurement.syntheticWithoutIndex)}
+
+## Synthetic data, with the index
 
 ${renderDataset(synthetic)}
+
+## Similarity operators and thresholds (real data)
+
+The aliases each variant finds beyond LIKE, i.e. similar aliases that do not
+contain the query, with their similarity. Thresholds are set with
+\`set_config(…, true)\` inside the transaction.
+
+${renderThresholdComparison(measurement.thresholdComparison)}
 
 ## Plans
 
 One extra \`EXPLAIN (ANALYZE, BUFFERS)\` run per query, after the measured ones.
 
-### Real data (seed)
+### Real data (seed), with the index
 
 ${renderPlans(real.queries)}
 
-### Synthetic data
+### Real data (seed), without the index
+
+${renderPlans(measurement.realWithoutIndex.queries)}
+
+### Synthetic data, without the index
+
+${renderPlans(measurement.syntheticWithoutIndex.queries)}
+
+### Synthetic data, with the index
 
 ${renderPlans(synthetic.queries)}
 `;
@@ -582,22 +939,10 @@ function formatCounts(counts: RowCounts): string {
   return `${counts.ingredients.toLocaleString("en")} ingredients, ${counts.aliases.toLocaleString("en")} aliases`;
 }
 
-function renderIndexBuilds(builds: IndexBuild[]): string {
-  if (builds.length === 0) {
-    return "";
-  }
-  const rows = builds.map(
-    (build) => `| \`${build.name}\` | ${build.durationMs.toFixed(0)} |`,
-  );
-  return `
-## Index builds on the synthetic data
-
-Search indexes are dropped before the synthetic insert and built after it.
-
-| Index | CREATE INDEX, ms |
-|---|---:|
-${rows.join("\n")}
-`;
+function queryCase(result: QueryResult): string {
+  return getSearchMode(result.query) === "search"
+    ? result.kind
+    : `${result.kind}, not sent`;
 }
 
 function renderDataset({ stats, queries }: DatasetResult): string {
@@ -608,17 +953,32 @@ function renderDataset({ stats, queries }: DatasetResult): string {
   const indexes = stats.aliasIndexes.map(
     (index) => `| \`${index.name}\` | ${index.size} |`,
   );
-  const results = queries.map((result) =>
-    [
+  const withTopSlugs = queries.some((result) => result.topSlugs !== undefined);
+  const results = queries.map((result) => {
+    const cells = [
       `\`${result.query}\``,
-      result.kind,
+      queryCase(result),
       result.rows.toLocaleString("en"),
       result.accessPath,
       result.executionMs.toFixed(3),
       result.planningMs.toFixed(3),
       `${result.sharedHit} / ${result.sharedRead}`,
-    ].join(" | "),
-  );
+    ];
+    if (withTopSlugs) {
+      cells.push(
+        result.topSlugs === null || result.topSlugs === undefined
+          ? "—"
+          : result.topSlugs.join(", ") || "(none)",
+      );
+    }
+    return `| ${cells.join(" | ")} |`;
+  });
+
+  const header = withTopSlugs
+    ? `| Query | Case | Rows | Access to \`ingredient_aliases\` | Execution, ms | Planning, ms | Buffers hit / read | First ${TOP_SLUGS} slugs after ranking |
+|---|---|---:|---|---:|---:|---:|---|`
+    : `| Query | Case | Rows | Access to \`ingredient_aliases\` | Execution, ms | Planning, ms | Buffers hit / read |
+|---|---|---:|---|---:|---:|---:|`;
 
   return `| Table | Table size | Indexes size |
 |---|---:|---:|
@@ -628,16 +988,28 @@ ${tables.join("\n")}
 |---|---:|
 ${indexes.join("\n")}
 
-| Query | Case | Rows | Access to \`ingredient_aliases\` | Execution, ms | Planning, ms | Buffers hit / read |
-|---|---|---:|---|---:|---:|---:|
-${results.map((row) => `| ${row} |`).join("\n")}`;
+${header}
+${results.join("\n")}`;
+}
+
+function renderThresholdComparison({
+  variants,
+  rows,
+}: ThresholdComparison): string {
+  const lines = rows.map(
+    ({ query, matches }) =>
+      `| \`${query}\` | ${matches.map((aliases) => aliases.join(", ") || "—").join(" | ")} |`,
+  );
+  return `| Query | ${variants.join(" | ")} |
+|---|${variants.map(() => "---").join("|")}|
+${lines.join("\n")}`;
 }
 
 function renderPlans(queries: QueryResult[]): string {
   return queries
     .map(
       (result) => `<details>
-<summary><code>${result.query}</code> (${result.kind})</summary>
+<summary><code>${result.query}</code> (${queryCase(result)})</summary>
 
 \`\`\`
 ${result.textPlan}

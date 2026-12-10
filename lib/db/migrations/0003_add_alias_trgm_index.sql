@@ -1,0 +1,1 @@
+CREATE INDEX "ingredient_aliases_alias_trgm_idx" ON "ingredient_aliases" USING gin ("alias" gin_trgm_ops);

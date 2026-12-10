@@ -9,8 +9,8 @@ import { activeClasses, ingredients } from "@/lib/db/schema";
 
 import { displayName, type IngredientGroup, ingredientGroup } from "./display";
 import { normalizeIngredientName } from "./normalize";
-import { rankSearchResults } from "./search";
-import { buildIngredientSearchQuery } from "./search-query";
+import { getSearchMode, rankSearchResults } from "./search";
+import { buildIngredientSearchQuery, searchRowsSchema } from "./search-query";
 
 // Next.js: 'use cache' turns the function into a cache entry keyed by its
 // arguments. At build time the result is baked into the prerendered pages, so
@@ -136,8 +136,9 @@ function toListEntry(row: {
 }
 
 /**
- * Ingredients with an alias that contains the query, best match first. An
- * empty query returns the full (cached) list.
+ * Ingredients with an alias that contains the query or is similar to it, best
+ * match first. A query that is empty or too short to search returns the full
+ * (cached) list.
  *
  * Not cached: the key would be whatever a visitor types, and each one would be
  * a new cache entry.
@@ -145,15 +146,24 @@ function toListEntry(row: {
 export async function searchIngredients(
   query: string,
 ): Promise<IngredientListEntry[]> {
-  const normalizedQuery = normalizeIngredientName(query);
-  if (normalizedQuery === "") {
+  if (getSearchMode(query) !== "search") {
     return getIngredientList();
   }
 
-  const rows = await buildIngredientSearchQuery(normalizedQuery);
+  const normalizedQuery = normalizeIngredientName(query);
+  const result = await db.execute(buildIngredientSearchQuery(normalizedQuery));
+  const rows = searchRowsSchema.parse(result.rows);
 
   return rankSearchResults(
-    rows.map((row) => ({ alias: row.alias, entry: toListEntry(row) })),
+    rows.map((row) => ({
+      alias: row.alias,
+      score: row.score,
+      entry: toListEntry({
+        ...row,
+        activeClass:
+          row.activeClassName === null ? null : { name: row.activeClassName },
+      }),
+    })),
     normalizedQuery,
   );
 }

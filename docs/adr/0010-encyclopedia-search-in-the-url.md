@@ -1,6 +1,6 @@
 # 0010: Encyclopedia search: the query in the URL, a static shell with the full list
 
-Status: Accepted · Date: 2026-12-10
+Status: Accepted · Date: 2026-12-10 · Search mechanics (LIKE via Drizzle) supplemented by [0011](0011-trigram-search-with-typo-fallback.md)
 
 ## Context
 

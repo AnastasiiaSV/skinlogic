@@ -2,6 +2,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  index,
   integer,
   pgTable,
   text,
@@ -102,6 +103,17 @@ export const ingredientAliases = pgTable(
     check(
       "ingredient_aliases_alias_normalized",
       sql`${table.alias} = lower(btrim(${table.alias}))`,
+    ),
+    // DB: a GIN index over the trigrams (3-character pieces) of each alias.
+    // It serves the encyclopedia search: LIKE '%…%' and the <<% similarity
+    // operator, which a B-tree such as the UNIQUE index above cannot serve.
+    // Created in a plain migration, which Drizzle runs in a transaction and
+    // which blocks writes to the table while it builds: fine for a few hundred
+    // rows. On a large production table it would be built with
+    // CREATE INDEX CONCURRENTLY, in a migration of its own outside a transaction.
+    index("ingredient_aliases_alias_trgm_idx").using(
+      "gin",
+      table.alias.op("gin_trgm_ops"),
     ),
   ],
 );

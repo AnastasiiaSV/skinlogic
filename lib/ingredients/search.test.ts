@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   escapeLikePattern,
+  getSearchMode,
   parseSearchQuery,
   rankSearchResults,
+  SEARCH_MIN_QUERY_LENGTH,
   SEARCH_QUERY_MAX_LENGTH,
   SEARCH_RESULTS_LIMIT,
 } from "./search";
@@ -33,6 +35,26 @@ describe("parseSearchQuery", () => {
 
   it("treats a too long query as no query", () => {
     expect(parseSearchQuery("a".repeat(SEARCH_QUERY_MAX_LENGTH + 1))).toBe("");
+  });
+});
+
+describe("getSearchMode", () => {
+  it("browses the full list without a query", () => {
+    expect(getSearchMode("")).toBe("browse");
+    expect(getSearchMode("   ")).toBe("browse");
+  });
+
+  it.each(["a", "ac"])("treats %j as too short", (query) => {
+    expect(getSearchMode(query)).toBe("tooShort");
+  });
+
+  it(`searches from ${SEARCH_MIN_QUERY_LENGTH} characters`, () => {
+    expect(getSearchMode("eau")).toBe("search");
+  });
+
+  it("counts the normalized query, without surrounding spaces", () => {
+    expect(getSearchMode("  ac  ")).toBe("tooShort");
+    expect(getSearchMode(" eau ")).toBe("search");
   });
 });
 
@@ -67,10 +89,14 @@ describe("rankSearchResults", () => {
   it("ranks an exact alias, then a prefix, then a substring", () => {
     const results = rankSearchResults(
       [
-        { alias: "sodium retinoate", entry: entry("a-contains") },
-        { alias: "hydroxypinacolone retinoate", entry: entry("b-contains") },
-        { alias: "retinal", entry: entry("c-prefix") },
-        { alias: "retin", entry: entry("d-exact") },
+        { alias: "sodium retinoate", score: null, entry: entry("a-contains") },
+        {
+          alias: "hydroxypinacolone retinoate",
+          score: null,
+          entry: entry("b-contains"),
+        },
+        { alias: "retinal", score: null, entry: entry("c-prefix") },
+        { alias: "retin", score: null, entry: entry("d-exact") },
       ],
       "retin",
     );
@@ -88,27 +114,43 @@ describe("rankSearchResults", () => {
       [
         {
           alias: "l-ascorbic acid",
+          score: null,
           entry: entry("ascorbic-acid", "Vitamin C"),
         },
-        { alias: "ascorbyl glucoside", entry: entry("ascorbyl-glucoside") },
-        { alias: "ascorbic acid", entry: entry("ascorbic-acid", "Vitamin C") },
+        {
+          alias: "ascorbyl glucoside",
+          score: null,
+          entry: entry("ascorbyl-glucoside"),
+        },
+        {
+          alias: "ascorbic acid",
+          score: null,
+          entry: entry("ascorbic-acid", "Vitamin C"),
+        },
       ],
       "ascorbic acid",
     );
 
-    expect(slugsOf(results)).toEqual(["ascorbic-acid"]);
+    // ascorbyl glucoside does not contain the query: a similar match, last.
+    expect(slugsOf(results)).toEqual(["ascorbic-acid", "ascorbyl-glucoside"]);
   });
 
   it("lets a better alias of an ingredient move it ahead of others", () => {
     const results = rankSearchResults(
       [
-        { alias: "panthenol", entry: entry("b-panthenol", "Panthenol") },
+        {
+          alias: "panthenol",
+          score: null,
+          entry: entry("b-panthenol", "Panthenol"),
+        },
         {
           alias: "d-panthenol",
+          score: null,
           entry: entry("a-dexpanthenol", "Dexpanthenol"),
         },
         {
           alias: "dexpanthenol",
+          score: null,
           entry: entry("a-dexpanthenol", "Dexpanthenol"),
         },
       ],
@@ -121,12 +163,21 @@ describe("rankSearchResults", () => {
   it("sorts equal ranks by name", () => {
     const results = rankSearchResults(
       [
-        { alias: "zinc oxide", entry: entry("zinc", "Zinc Oxide") },
+        {
+          alias: "zinc oxide",
+          score: null,
+          entry: entry("zinc", "Zinc Oxide"),
+        },
         {
           alias: "titanium dioxide",
+          score: null,
           entry: entry("titanium", "Titanium Dioxide"),
         },
-        { alias: "iron oxides", entry: entry("iron", "Iron Oxides") },
+        {
+          alias: "iron oxides",
+          score: null,
+          entry: entry("iron", "Iron Oxides"),
+        },
       ],
       "oxide",
     );
@@ -134,13 +185,54 @@ describe("rankSearchResults", () => {
     expect(slugsOf(results)).toEqual(["iron", "titanium", "zinc"]);
   });
 
-  it("drops aliases that do not contain the query", () => {
-    expect(
-      rankSearchResults(
-        [{ alias: "glycerin", entry: entry("glycerin") }],
-        "urea",
-      ),
-    ).toEqual([]);
+  it("ranks a similar alias after a substring", () => {
+    const results = rankSearchResults(
+      [
+        { alias: "salicylic acid", score: 0.5, entry: entry("a-similar") },
+        { alias: "x salicilic", score: 1, entry: entry("b-contains") },
+      ],
+      "salicilic",
+    );
+
+    expect(slugsOf(results)).toEqual(["b-contains", "a-similar"]);
+  });
+
+  it("gives an ingredient its most similar alias", () => {
+    const results = rankSearchResults(
+      [
+        { alias: "panthenol", score: 0.6, entry: entry("a-panthenol") },
+        { alias: "dexpanthenol", score: 0.7, entry: entry("b-dexpanthenol") },
+        { alias: "d-panthenol", score: 0.8, entry: entry("a-panthenol") },
+      ],
+      "panthenl",
+    );
+
+    expect(slugsOf(results)).toEqual(["a-panthenol", "b-dexpanthenol"]);
+  });
+
+  it("sorts similar aliases with an equal score by name", () => {
+    const results = rankSearchResults(
+      [
+        { alias: "zinc oxyde", score: 0.6, entry: entry("zinc", "Zinc Oxide") },
+        { alias: "iron oxyde", score: 0.6, entry: entry("iron", "Iron Oxide") },
+      ],
+      "oxide",
+    );
+
+    expect(slugsOf(results)).toEqual(["iron", "zinc"]);
+  });
+
+  it("lets an exact alias beat a more similar alias of the same ingredient", () => {
+    const results = rankSearchResults(
+      [
+        { alias: "hyaluronan", score: 0.9, entry: entry("b-hyaluronic") },
+        { alias: "hyaluronic", score: 0.3, entry: entry("b-hyaluronic") },
+        { alias: "hyaluronate", score: 0.8, entry: entry("a-hyaluronate") },
+      ],
+      "hyaluronic",
+    );
+
+    expect(slugsOf(results)).toEqual(["b-hyaluronic", "a-hyaluronate"]);
   });
 
   it(`returns at most ${SEARCH_RESULTS_LIMIT} results`, () => {
@@ -148,6 +240,7 @@ describe("rankSearchResults", () => {
       { length: SEARCH_RESULTS_LIMIT + 10 },
       (_, i) => ({
         alias: `acid ${i}`,
+        score: null,
         entry: entry(`acid-${String(i).padStart(3, "0")}`),
       }),
     );
@@ -162,9 +255,10 @@ describe("rankSearchResults", () => {
     const matches = [
       ...Array.from({ length: SEARCH_RESULTS_LIMIT }, (_, i) => ({
         alias: `x acid ${i}`,
+        score: null,
         entry: entry(`contains-${i}`, `A ${String(i).padStart(3, "0")}`),
       })),
-      { alias: "acid", entry: entry("exact", "Z exact") },
+      { alias: "acid", score: null, entry: entry("exact", "Z exact") },
     ];
 
     const results = rankSearchResults(matches, "acid");
