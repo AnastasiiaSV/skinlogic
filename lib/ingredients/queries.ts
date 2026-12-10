@@ -1,15 +1,16 @@
 import "server-only";
 
-import { asc, eq, like } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { db } from "@/lib/db";
 import type { ActiveClassId } from "@/lib/db/ids";
-import { activeClasses, ingredientAliases, ingredients } from "@/lib/db/schema";
+import { activeClasses, ingredients } from "@/lib/db/schema";
 
 import { displayName, type IngredientGroup, ingredientGroup } from "./display";
 import { normalizeIngredientName } from "./normalize";
-import { escapeLikePattern, rankSearchResults } from "./search";
+import { rankSearchResults } from "./search";
+import { buildIngredientSearchQuery } from "./search-query";
 
 // Next.js: 'use cache' turns the function into a cache entry keyed by its
 // arguments. At build time the result is baked into the prerendered pages, so
@@ -149,27 +150,7 @@ export async function searchIngredients(
     return getIngredientList();
   }
 
-  // DB: aliases are stored normalized (lowercase, CHECK on the table), and the
-  // query is normalized the same way, so a case-sensitive LIKE finds every
-  // match; ILIKE would only add case folding on every row.
-  // The pattern is sent as a bound parameter, and escaping keeps "%" and "_"
-  // in the query literal, so "%" does not match every alias.
-  const rows = await db
-    .select({
-      alias: ingredientAliases.alias,
-      slug: ingredients.slug,
-      inciName: ingredients.inciName,
-      commonName: ingredients.commonName,
-      isFragrance: ingredients.isFragrance,
-      isPotentialIrritant: ingredients.isPotentialIrritant,
-      activeClass: { name: activeClasses.name },
-    })
-    .from(ingredientAliases)
-    .innerJoin(ingredients, eq(ingredientAliases.ingredientId, ingredients.id))
-    .leftJoin(activeClasses, eq(ingredients.activeClassId, activeClasses.id))
-    .where(
-      like(ingredientAliases.alias, `%${escapeLikePattern(normalizedQuery)}%`),
-    );
+  const rows = await buildIngredientSearchQuery(normalizedQuery);
 
   return rankSearchResults(
     rows.map((row) => ({ alias: row.alias, entry: toListEntry(row) })),

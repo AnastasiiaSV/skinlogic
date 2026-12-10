@@ -4,6 +4,6 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     environment: "node",
-    include: ["{app,components,lib,seed}/**/*.test.{ts,tsx}"],
+    include: ["{app,components,lib,scripts,seed}/**/*.test.{ts,tsx}"],
   },
 });
