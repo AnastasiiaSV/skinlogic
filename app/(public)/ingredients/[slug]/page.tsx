@@ -67,8 +67,9 @@ export default async function IngredientPage({
   const ingredient = await loadIngredient(slug);
   const { activeClass, commonName, inciName } = ingredient;
 
-  const [t, tFunction, tDisclaimer] = await Promise.all([
+  const [t, tNames, tFunction, tDisclaimer] = await Promise.all([
     getTranslations("IngredientPage"),
+    getTranslations("IngredientNames"),
     getTranslations("IngredientFunctions"),
     getTranslations("Disclaimer"),
   ]);
@@ -88,7 +89,7 @@ export default async function IngredientPage({
         <h1 className="text-page-title">{displayName(ingredient)}</h1>
         {commonName !== null && (
           <p className="text-body text-muted-foreground">
-            {t("inciName", { name: inciName })}
+            {tNames("inciName", { name: inciName })}
           </p>
         )}
         {group !== null && <IngredientGroupBadge group={group} />}

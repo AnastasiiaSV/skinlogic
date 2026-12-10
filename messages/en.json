@@ -31,8 +31,13 @@
   "Common": {
     "comingSoon": "Coming soon"
   },
+  "IngredientsPage": {
+    "title": "Ingredients",
+    "intro": "What common skincare ingredients do in a formula, and which active class they belong to.",
+    "metaDescription": "An encyclopedia of common skincare ingredients: what each one does and which active class it belongs to.",
+    "count": "{count, plural, one {# ingredient} other {# ingredients}}"
+  },
   "IngredientPage": {
-    "inciName": "INCI: {name}",
     "functionsTitle": "What it does in a formula",
     "activeClassTitle": "Active ingredient class",
     "usageNoteTitle": "How it is usually used",
@@ -51,6 +56,9 @@
     "title": "We don't have this ingredient yet",
     "description": "It may be listed under another name, or we haven't added it yet.",
     "browseLink": "Browse all ingredients"
+  },
+  "IngredientNames": {
+    "inciName": "INCI: {name}"
   },
   "IngredientGroup": {
     "fragrance": "Fragrance",
