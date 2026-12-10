@@ -35,7 +35,16 @@
     "title": "Ingredients",
     "intro": "What common skincare ingredients do in a formula, and which active class they belong to.",
     "metaDescription": "An encyclopedia of common skincare ingredients: what each one does and which active class it belongs to.",
-    "count": "{count, plural, one {# ingredient} other {# ingredients}}"
+    "count": "{count, plural, one {# ingredient} other {# ingredients}}",
+    "resultsCount": "{count, plural, one {# result} other {# results}} for “{query}”",
+    "noResults": "No ingredients match “{query}”.",
+    "noResultsHint": "Try the INCI name from the label, or check the spelling.",
+    "showAll": "Show all ingredients",
+    "search": {
+      "label": "Search ingredients",
+      "placeholder": "Name or INCI, e.g. niacinamide",
+      "clear": "Clear search"
+    }
   },
   "IngredientPage": {
     "functionsTitle": "What it does in a formula",

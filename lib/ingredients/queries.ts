@@ -1,13 +1,15 @@
 import "server-only";
 
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, like } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { db } from "@/lib/db";
 import type { ActiveClassId } from "@/lib/db/ids";
-import { activeClasses, ingredients } from "@/lib/db/schema";
+import { activeClasses, ingredientAliases, ingredients } from "@/lib/db/schema";
 
 import { displayName, type IngredientGroup, ingredientGroup } from "./display";
+import { normalizeIngredientName } from "./normalize";
+import { escapeLikePattern, rankSearchResults } from "./search";
 
 // Next.js: 'use cache' turns the function into a cache entry keyed by its
 // arguments. At build time the result is baked into the prerendered pages, so
@@ -112,11 +114,65 @@ export async function getIngredientList(): Promise<IngredientListEntry[]> {
     .leftJoin(activeClasses, eq(ingredients.activeClassId, activeClasses.id));
 
   return rows
-    .map((row) => ({
-      slug: row.slug,
-      name: displayName(row),
-      inciName: row.commonName === null ? null : row.inciName,
-      group: ingredientGroup(row),
-    }))
+    .map(toListEntry)
     .toSorted((a, b) => a.name.localeCompare(b.name, "en"));
+}
+
+function toListEntry(row: {
+  slug: string;
+  inciName: string;
+  commonName: string | null;
+  isFragrance: boolean;
+  isPotentialIrritant: boolean;
+  activeClass: { name: string } | null;
+}): IngredientListEntry {
+  return {
+    slug: row.slug,
+    name: displayName(row),
+    inciName: row.commonName === null ? null : row.inciName,
+    group: ingredientGroup(row),
+  };
+}
+
+/**
+ * Ingredients with an alias that contains the query, best match first. An
+ * empty query returns the full (cached) list.
+ *
+ * Not cached: the key would be whatever a visitor types, and each one would be
+ * a new cache entry.
+ */
+export async function searchIngredients(
+  query: string,
+): Promise<IngredientListEntry[]> {
+  const normalizedQuery = normalizeIngredientName(query);
+  if (normalizedQuery === "") {
+    return getIngredientList();
+  }
+
+  // DB: aliases are stored normalized (lowercase, CHECK on the table), and the
+  // query is normalized the same way, so a case-sensitive LIKE finds every
+  // match; ILIKE would only add case folding on every row.
+  // The pattern is sent as a bound parameter, and escaping keeps "%" and "_"
+  // in the query literal, so "%" does not match every alias.
+  const rows = await db
+    .select({
+      alias: ingredientAliases.alias,
+      slug: ingredients.slug,
+      inciName: ingredients.inciName,
+      commonName: ingredients.commonName,
+      isFragrance: ingredients.isFragrance,
+      isPotentialIrritant: ingredients.isPotentialIrritant,
+      activeClass: { name: activeClasses.name },
+    })
+    .from(ingredientAliases)
+    .innerJoin(ingredients, eq(ingredientAliases.ingredientId, ingredients.id))
+    .leftJoin(activeClasses, eq(ingredients.activeClassId, activeClasses.id))
+    .where(
+      like(ingredientAliases.alias, `%${escapeLikePattern(normalizedQuery)}%`),
+    );
+
+  return rankSearchResults(
+    rows.map((row) => ({ alias: row.alias, entry: toListEntry(row) })),
+    normalizedQuery,
+  );
 }
