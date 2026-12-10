@@ -33,10 +33,6 @@
   },
   "IngredientPage": {
     "inciName": "INCI: {name}",
-    "groups": {
-      "fragrance": "Fragrance",
-      "potentialIrritant": "Potential irritant"
-    },
     "functionsTitle": "What it does in a formula",
     "activeClassTitle": "Active ingredient class",
     "usageNoteTitle": "How it is usually used",
@@ -55,6 +51,10 @@
     "title": "We don't have this ingredient yet",
     "description": "It may be listed under another name, or we haven't added it yet.",
     "browseLink": "Browse all ingredients"
+  },
+  "IngredientGroup": {
+    "fragrance": "Fragrance",
+    "potentialIrritant": "Potential irritant"
   },
   "IngredientFunctions": {
     "solvent": "Solvent",

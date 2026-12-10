@@ -5,13 +5,19 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
-import { displayName, labelsSeenOnPackaging } from "@/lib/ingredients/display";
+import {
+  displayName,
+  ingredientGroup,
+  labelsSeenOnPackaging,
+} from "@/lib/ingredients/display";
 import {
   getActiveClassMembers,
   getIngredientPage,
   getIngredientSlugs,
 } from "@/lib/ingredients/queries";
 import { isValidSlug } from "@/lib/ingredients/slug";
+
+import { IngredientGroupBadge } from "../ingredient-group-badge";
 
 // Next.js: the whole page must be produced by prerendering. The build fails if
 // anything on it reads request data or uncached data. A slug that was not
@@ -74,15 +80,7 @@ export default async function IngredientPage({
           (member) => member.slug !== slug,
         );
   const labels = labelsSeenOnPackaging(ingredient.aliases, ingredient);
-
-  let group: string | null = null;
-  if (activeClass !== null) {
-    group = activeClass.name;
-  } else if (ingredient.isFragrance) {
-    group = t("groups.fragrance");
-  } else if (ingredient.isPotentialIrritant) {
-    group = t("groups.potentialIrritant");
-  }
+  const group = ingredientGroup(ingredient);
 
   return (
     <article className="flex flex-col gap-8">
@@ -93,8 +91,7 @@ export default async function IngredientPage({
             {t("inciName", { name: inciName })}
           </p>
         )}
-        {/* A group, not a finding: neutral colors, never severity or primary. */}
-        {group !== null && <Badge variant="secondary">{group}</Badge>}
+        {group !== null && <IngredientGroupBadge group={group} />}
       </header>
 
       <p className="text-reading">{ingredient.description}</p>

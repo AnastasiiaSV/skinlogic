@@ -27,3 +27,36 @@ export function labelsSeenOnPackaging(
     .filter(({ alias }) => !shown.has(alias))
     .map(({ label }) => label);
 }
+
+/**
+ * The one group an ingredient is filed under, as a code for the UI to label.
+ * An active class wins over the fragrance and irritant flags: it is the most
+ * specific thing we know about the ingredient.
+ */
+export type IngredientGroup =
+  | { kind: "activeClass"; name: string }
+  | { kind: "fragrance" }
+  | { kind: "potentialIrritant" };
+
+interface IngredientGroupSource {
+  activeClass: { name: string } | null;
+  isFragrance: boolean;
+  isPotentialIrritant: boolean;
+}
+
+export function ingredientGroup({
+  activeClass,
+  isFragrance,
+  isPotentialIrritant,
+}: IngredientGroupSource): IngredientGroup | null {
+  if (activeClass !== null) {
+    return { kind: "activeClass", name: activeClass.name };
+  }
+  if (isFragrance) {
+    return { kind: "fragrance" };
+  }
+  if (isPotentialIrritant) {
+    return { kind: "potentialIrritant" };
+  }
+  return null;
+}
