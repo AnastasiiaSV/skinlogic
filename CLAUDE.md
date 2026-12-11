@@ -54,6 +54,7 @@ pnpm test             # Vitest
 pnpm test:e2e         # Playwright (AI mocked)
 pnpm lint
 pnpm typecheck        # tsc --noEmit
+pnpm db:explain-search docs/perf/<name>.md  # EXPLAIN ANALYZE of the search query; local DB only, rolls back
 ```
 Before saying a task is done: run `pnpm typecheck`, `pnpm lint` and the relevant tests.
 
@@ -144,6 +145,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 - `pnpm typecheck` uses `--incremental false`: en.json reaches components only
   through module augmentation, so incremental tsc skips files whose messages
   changed (a removed key or a renamed ICU argument passes unnoticed).
+- Numeric ICU arguments need an explicit format (`{min, number}`); a bare `{min}` is typed as a string.
 
 ## Database rules
 
@@ -158,6 +160,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 - Avoid N+1: use joins / relational queries; mention it when it matters.
 - Active classes (retinoid, AHA, BHA, …) are a table `active_classes`, not a Postgres enum: conflict rules reference it, and a new class is a seed row, not a migration.
 - IDs are branded types (`ProductId`, `IngredientId`, …), applied at the schema level.
+- After changing the encyclopedia search SQL, run `pnpm db:explain-search` and keep its expected-results check passing; it is the only test of that SQL until CI has Postgres.
 
 ## AI rules
 
