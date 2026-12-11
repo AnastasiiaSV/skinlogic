@@ -67,6 +67,10 @@
     "description": "It may be listed under another name, or we haven't added it yet.",
     "browseLink": "Browse all ingredients"
   },
+  "OgImage": {
+    "tagline": "Ingredient encyclopedia",
+    "alt": "SkinLogic ingredient card"
+  },
   "IngredientNames": {
     "inciName": "INCI: {name}"
   },

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
@@ -12,12 +11,11 @@ import {
 } from "@/lib/ingredients/display";
 import {
   getActiveClassMembers,
-  getIngredientPage,
   getIngredientSlugs,
 } from "@/lib/ingredients/queries";
-import { isValidSlug } from "@/lib/ingredients/slug";
 
 import { IngredientGroupBadge } from "../ingredient-group-badge";
+import { loadIngredient } from "./load-ingredient";
 
 // Next.js: the whole page must be produced by prerendering. The build fails if
 // anything on it reads request data or uncached data. A slug that was not
@@ -33,20 +31,6 @@ export async function generateStaticParams() {
   return slugs.map((slug) => ({ slug }));
 }
 
-async function loadIngredient(slug: string) {
-  // Next.js: notFound() throws; Next renders the nearest not-found.tsx instead.
-  // An invalid slug never reaches the database.
-  if (!isValidSlug(slug)) {
-    notFound();
-  }
-
-  const ingredient = await getIngredientPage(slug);
-  if (ingredient === null) {
-    notFound();
-  }
-  return ingredient;
-}
-
 export async function generateMetadata({
   params,
 }: PageProps<"/ingredients/[slug]">): Promise<Metadata> {
@@ -54,9 +38,20 @@ export async function generateMetadata({
   // The same cached call as in the page: one database query for both.
   const ingredient = await loadIngredient(slug);
 
+  const title = displayName(ingredient);
+
   return {
-    title: displayName(ingredient),
+    title,
     description: ingredient.description,
+    // Next.js: no `images` here on purpose. Any `images` value, even [] or
+    // undefined, overrides the opengraph-image file in this folder; without
+    // it, Next fills og:image (URL, size, type, alt) from that file.
+    openGraph: {
+      title,
+      description: ingredient.description,
+      url: `/ingredients/${slug}`,
+      type: "article",
+    },
   };
 }
 

@@ -5,6 +5,11 @@ const envSchema = z.object({
     protocol: /^postgres(ql)?$/,
     error: "must be a postgres:// or postgresql:// URL",
   }),
+  // Absolute URLs in metadata (og:image, canonical) are built from it. Not a
+  // secret, so a default is safe: local builds work without setting it.
+  SITE_URL: z
+    .url({ protocol: /^https?$/, error: "must be an http:// or https:// URL" })
+    .default("http://localhost:3000"),
 });
 
 export type Env = z.infer<typeof envSchema>;

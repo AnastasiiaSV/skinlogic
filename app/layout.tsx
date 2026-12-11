@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { getLocale, getTranslations } from "next-intl/server";
+
+import { env } from "@/lib/env";
+
 import "./globals.css";
 
 // Next.js: next/font downloads the font at build time and serves it from our
@@ -25,6 +28,13 @@ export async function generateMetadata(): Promise<Metadata> {
       default: t("defaultTitle"),
     },
     description: t("description"),
+    // Next.js: social networks need absolute image URLs. Relative ones (such as
+    // the URL Next generates for an opengraph-image file) are resolved against
+    // this base. Without it Next falls back to localhost and warns at build.
+    metadataBase: new URL(env.SITE_URL),
+    // Next.js: inherited by every page. X reads og:image when there is no
+    // twitter:image, so this only asks for the large card layout.
+    twitter: { card: "summary_large_image" },
   };
 }
 
