@@ -45,25 +45,32 @@ export function CredentialsForm({
   const passwordId = `${id}-password`;
   const passwordHintId = `${id}-password-hint`;
   const passwordErrorId = `${id}-password-error`;
+  const formErrorId = `${id}-form-error`;
 
   const emailError = state.fieldErrors?.email;
   const passwordError = state.fieldErrors?.password;
 
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-  // Every action returns a new state object, so this runs after each submit.
-  // The initial state has no errors, so nothing is focused on the first
-  // render. Focusing the first invalid field makes a screen reader announce
-  // it together with its error (aria-describedby).
+  // The focus is moved by hand: the submit button is disabled while the
+  // action runs, and a disabled button loses focus to <body>. Without this,
+  // focus would be nowhere after a failed submit. Every action returns a new
+  // state object, so this runs after each submit; the initial state has no
+  // errors, so nothing is focused on the first render. A form error lands on
+  // the password: it was cleared and has to be typed again.
   useEffect(() => {
     if (state.fieldErrors?.email) {
       emailRef.current?.focus();
-    } else if (state.fieldErrors?.password) {
+    } else if (state.fieldErrors?.password || state.formError) {
       passwordRef.current?.focus();
     }
   }, [state]);
   const passwordDescribedBy =
-    [labels.passwordHint && passwordHintId, passwordError && passwordErrorId]
+    [
+      labels.passwordHint && passwordHintId,
+      passwordError && passwordErrorId,
+      state.formError && formErrorId,
+    ]
       .filter(Boolean)
       .join(" ") || undefined;
 
@@ -118,9 +125,13 @@ export function CredentialsForm({
         )}
       </div>
 
+      {/* While the action runs, a non-breaking space replaces the old error:
+          the line keeps its height, and the text coming back is a change in
+          the live region, so the same error is announced again. No
+          aria-invalid on the fields: we don't know which one is wrong. */}
       {state.formError && (
-        <p role="alert" className="text-body text-destructive">
-          {labels.errors[state.formError]}
+        <p id={formErrorId} role="alert" className="text-body text-destructive">
+          {isPending ? "\u00a0" : labels.errors[state.formError]}
         </p>
       )}
 
