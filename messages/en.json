@@ -99,5 +99,25 @@
   },
   "Disclaimer": {
     "full": "SkinLogic explains cosmetic ingredients for general information. It is not medical advice and does not diagnose or treat any skin condition. Our data may be incomplete, and formulas and concentrations differ between products. If you have a skin condition or an allergy, or are pregnant or breastfeeding, talk to a doctor or pharmacist before changing your routine. Stop using a product if it causes a reaction."
+  },
+  "SignUpPage": {
+    "title": "Create your account",
+    "submit": "Create account",
+    "passwordHint": "At least {min, number} characters.",
+    "haveAccount": "Already have an account?",
+    "signInLink": "Sign in"
+  },
+  "AuthForm": {
+    "email": "Email",
+    "password": "Password",
+    "errors": {
+      "emailInvalid": "Enter a valid email address.",
+      "emailTaken": "An account with this email already exists.",
+      "passwordRequired": "Enter your password.",
+      "passwordTooShort": "Use at least {min, number} characters.",
+      "passwordTooLong": "Use at most {max, number} characters.",
+      "invalidCredentials": "Wrong email or password.",
+      "unexpected": "Something went wrong. Please try again."
+    }
   }
 }
