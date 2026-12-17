@@ -2,7 +2,7 @@
 
 SkinLogic reads the ingredient list from a photo of a skincare label, explains each ingredient, and checks the user's morning and evening routine for conflicts. The main rule is that a language model only reads images and writes text, while facts and rules live in PostgreSQL and in plain TypeScript. It is one Next.js 16 application (App Router) with no separate backend service.
 
-**Status:** the database schema, the ingredient seed and its validation exist. Label recognition, matching and the routine check are designed but not built yet.
+**Status:** the database schema, the ingredient seed, the public encyclopedia and sign-up/sign-in exist. Label recognition, matching and the routine check are designed but not built yet.
 
 ## Data flow
 
@@ -36,9 +36,12 @@ Code is grouped by domain, not by technical layer. Unit tests sit next to the co
 ```
 app/               routes and layouts
   (public)/        pages that need no login
-  (app)/           the user's area: shelf, scan, routine (stubs, no login check yet)
+  (auth)/          sign-in and sign-up pages, their Server Actions and form
+  (app)/           the user's area: shelf, scan, routine (stubs; only shelf checks the session yet)
+  api/auth/        Better Auth's route handler
 components/ui/     shadcn/ui components
 lib/
+  auth/            Better Auth instance and session helpers (server-only), credential schemas
   db/              Drizzle client (server-only), schema, migrations
   env/             environment variables validated with Zod
   ingredients/     ingredient functions and name normalization
@@ -88,6 +91,36 @@ erDiagram
 - An **active class** is a group such as retinoids or AHA. Most ingredients have none. A class in use cannot be deleted, because its ingredients would silently stop counting as actives.
 - An **alias** is any name an ingredient can be matched by, including its INCI and common names. Aliases are deleted together with their ingredient.
 
+Accounts use the tables of Better Auth (ADR 0013):
+
+```mermaid
+erDiagram
+  users ||--o{ sessions : "signs in with (CASCADE)"
+  users ||--o{ accounts : "has a way to sign in (CASCADE)"
+
+  users {
+    uuid id PK
+    text email UK "stored lowercase"
+    text name "part of the email before @"
+  }
+  sessions {
+    uuid id PK
+    uuid user_id FK
+    text token UK "the value in the session cookie"
+    timestamptz expires_at
+  }
+  accounts {
+    uuid id PK
+    uuid user_id FK
+    text provider_id "credential for email + password"
+    text account_id "unique with provider_id"
+    text password "hash, nullable"
+  }
+```
+
+- The password hash lives in `accounts`, one row per way to sign in, so another provider can be added later without changing `users`.
+- `verifications` holds short-lived email tokens. It is empty while there is no email verification.
+
 ## Decisions
 
 - [0001: Drizzle over Prisma](adr/0001-drizzle-over-prisma.md)
@@ -97,3 +130,9 @@ erDiagram
 - [0005: Ingredient flags are separate from the active class](adr/0005-flags-orthogonal-to-active-class.md)
 - [0006: Prefer false alarms over missed conflicts](adr/0006-prefer-false-alarms.md)
 - [0007: Show finding severity with color, icon and label](adr/0007-finding-severity-color-icon-label.md)
+- [0008: next-intl with a constant locale, no locale routing](adr/0008-next-intl-with-a-constant-locale.md)
+- [0009: Encyclopedia pages prerendered from the database at build time](adr/0009-static-encyclopedia-pages-from-db.md)
+- [0010: Encyclopedia search: the query in the URL, a static shell with the full list](adr/0010-encyclopedia-search-in-the-url.md)
+- [0011: Encyclopedia search: trigram index, typo fallback, minimum query length](adr/0011-trigram-search-with-typo-fallback.md)
+- [0012: Open Graph images for ingredient pages, prerendered from the database](adr/0012-open-graph-images-prerendered-from-db.md)
+- [0013: Better Auth with email and password, database sessions, Server Actions as the only entrance](adr/0013-better-auth-email-password.md)
