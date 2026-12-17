@@ -72,6 +72,7 @@ lib/
   ingredients/         # normalization, matching, encyclopedia queries
   routine/             # conflict rules as pure functions + tests
   ai/                  # client, prompts/ (versioned), Zod schemas
+  auth/                # Better Auth config, session helpers, form schemas
 seed/                  # versioned seed data (JSON/TS) validated by Zod
 ```
 Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) next to the code.
