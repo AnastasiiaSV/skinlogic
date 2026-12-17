@@ -111,7 +111,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 
 - Order on screen: avoid → warning → info. Summaries count levels in words ("1 to avoid, 1 caution").
 - "No data" (ingredient not in our DB) is NOT a severity: `CircleHelp` icon, grey, dashed border, `no-data` tokens.
-- Green (`primary`) belongs to the brand and the "No conflicts found" state; it never marks a severity. `destructive` is for delete actions and form validation errors only..
+- Green (`primary`) belongs to the brand and the "No conflicts found" state; it never marks a severity. `destructive` is for delete actions and form validation errors only.
 - Ingredient rows the AI was unsure about use `needs-check` tokens (light background, wavy underline), never severity colors.
 - Always label text written by AI (e.g. "Explanation · written by AI"). If it fails to load, findings computed by code stay visible.
 - Show the short disclaimer "Information only, not medical advice." under findings, in scan review and in the public footer. No modals or checkboxes before each check.
