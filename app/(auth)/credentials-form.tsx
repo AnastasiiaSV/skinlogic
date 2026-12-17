@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId } from "react";
+import { useActionState, useEffect, useId, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,6 +48,20 @@ export function CredentialsForm({
 
   const emailError = state.fieldErrors?.email;
   const passwordError = state.fieldErrors?.password;
+
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  // Every action returns a new state object, so this runs after each submit.
+  // The initial state has no errors, so nothing is focused on the first
+  // render. Focusing the first invalid field makes a screen reader announce
+  // it together with its error (aria-describedby).
+  useEffect(() => {
+    if (state.fieldErrors?.email) {
+      emailRef.current?.focus();
+    } else if (state.fieldErrors?.password) {
+      passwordRef.current?.focus();
+    }
+  }, [state]);
   const passwordDescribedBy =
     [labels.passwordHint && passwordHintId, passwordError && passwordErrorId]
       .filter(Boolean)
@@ -63,6 +77,7 @@ export function CredentialsForm({
         {/* React resets the form after an action, so the typed email comes
             back through the state. The password clears on purpose. */}
         <Input
+          ref={emailRef}
           id={emailId}
           name="email"
           type="email"
@@ -82,6 +97,7 @@ export function CredentialsForm({
       <div className="flex flex-col gap-2">
         <Label htmlFor={passwordId}>{labels.password}</Label>
         <Input
+          ref={passwordRef}
           id={passwordId}
           name="password"
           type="password"

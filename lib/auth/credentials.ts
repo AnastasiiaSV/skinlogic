@@ -37,21 +37,33 @@ export interface AuthFormState {
 // Every Zod message is an AuthErrorCode, so fieldErrorsFrom can pass it on.
 const withCode = (code: AuthErrorCode) => ({ error: code });
 
+// The string's own message covers a missing field (FormData.get returns null)
+// and a File. Trimmed before the format check: z.email().trim() would check
+// first and reject " a@b.co ".
+const emailSchema = z
+  .string(withCode("emailInvalid"))
+  .trim()
+  .max(EMAIL_MAX_LENGTH, withCode("emailInvalid"))
+  .pipe(z.email(withCode("emailInvalid")));
+
+// Passwords are never trimmed: spaces are valid password characters.
+const passwordPresent = z
+  .string(withCode("passwordRequired"))
+  .min(1, withCode("passwordRequired"));
+
 export const signUpSchema = z.object({
-  // The string's own message covers a missing field (FormData.get returns
-  // null) and a File. Trimmed before the format check: z.email().trim() would
-  // check first and reject " a@b.co ".
-  email: z
-    .string(withCode("emailInvalid"))
-    .trim()
-    .max(EMAIL_MAX_LENGTH, withCode("emailInvalid"))
-    .pipe(z.email(withCode("emailInvalid"))),
-  // Never trimmed: spaces are valid password characters.
-  password: z
-    .string(withCode("passwordRequired"))
-    .min(1, withCode("passwordRequired"))
+  email: emailSchema,
+  password: passwordPresent
     .min(PASSWORD_MIN_LENGTH, withCode("passwordTooShort"))
     .max(PASSWORD_MAX_LENGTH, withCode("passwordTooLong")),
+});
+
+// No length rules: they apply to new passwords. A password that breaks them
+// cannot match an account, and saying so would hint at the rules instead of
+// just answering "wrong email or password".
+export const signInSchema = z.object({
+  email: emailSchema,
+  password: passwordPresent,
 });
 
 function isAuthErrorCode(value: string): value is AuthErrorCode {

@@ -15,9 +15,10 @@ const navItems = [
   { href: "/ingredients", labelKey: "ingredients", Icon: FlaskConical },
 ] as const;
 
-// TODO(auth): this group is NOT protected yet, anyone can open these pages.
-// A check in this layout won't be enough either: layouts don't re-run on
-// navigation, so pages and Server Actions must check the session themselves.
+// Each page checks the session itself with requireUser(): a check in this
+// layout wouldn't be enough, because layouts don't re-run on navigation.
+// Server Actions must check it too. /shelf does. TODO(auth): /scan and
+// /routine are stubs without a check yet; task 12 adds it.
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const t = await getTranslations("Shell");
 

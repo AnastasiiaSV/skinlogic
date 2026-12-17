@@ -13,14 +13,16 @@
       "routine": "Routine",
       "ingredients": "Ingredients"
     },
-    "disclaimer": "Information only, not medical advice."
+    "disclaimer": "Information only, not medical advice.",
+    "signIn": "Sign in"
   },
   "HomePage": {
     "title": "SkinLogic",
     "tagline": "Understand what is in your skincare and check your routine for conflicts."
   },
   "ShelfPage": {
-    "title": "Shelf"
+    "title": "Shelf",
+    "signedInAs": "Signed in as {email}"
   },
   "ScanPage": {
     "title": "Scan"
@@ -99,6 +101,12 @@
   },
   "Disclaimer": {
     "full": "SkinLogic explains cosmetic ingredients for general information. It is not medical advice and does not diagnose or treat any skin condition. Our data may be incomplete, and formulas and concentrations differ between products. If you have a skin condition or an allergy, or are pregnant or breastfeeding, talk to a doctor or pharmacist before changing your routine. Stop using a product if it causes a reaction."
+  },
+  "SignInPage": {
+    "title": "Sign in",
+    "submit": "Sign in",
+    "noAccount": "New to SkinLogic?",
+    "signUpLink": "Create an account"
   },
   "SignUpPage": {
     "title": "Create your account",

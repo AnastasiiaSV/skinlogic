@@ -6,6 +6,7 @@ import {
   nameFromEmail,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
+  signInSchema,
   signUpSchema,
 } from "@/lib/auth/credentials";
 
@@ -18,9 +19,12 @@ function emailOfLength(length: number): string {
   return `${"a".repeat(64)}@${labels.join(".")}.${"e".repeat(length - 252)}.com`;
 }
 
-// What the action does: parse, then turn the failure into field errors.
-function errorsFor(input: Record<string, unknown>) {
-  const result = signUpSchema.safeParse(input);
+// What the actions do: parse, then turn the failure into field errors.
+function errorsFor(
+  input: Record<string, unknown>,
+  schema: z.ZodType = signUpSchema,
+) {
+  const result = schema.safeParse(input);
   return result.success ? {} : fieldErrorsFrom(result.error);
 }
 
@@ -98,6 +102,50 @@ describe("signUpSchema", () => {
       email: "emailInvalid",
       password: "passwordRequired",
     });
+  });
+});
+
+describe("signInSchema", () => {
+  const signInErrorsFor = (input: Record<string, unknown>) =>
+    errorsFor(input, signInSchema);
+
+  it("uses the sign-up email rule", () => {
+    expect(
+      signInSchema.parse({ ...validInput, email: " user@example.com " }).email,
+    ).toBe("user@example.com");
+    expect(signInErrorsFor({ ...validInput, email: "user" })).toEqual({
+      email: "emailInvalid",
+    });
+    expect(
+      signInErrorsFor({ ...validInput, email: emailOfLength(255) }),
+    ).toEqual({ email: "emailInvalid" });
+  });
+
+  it.each([
+    ["a missing field", null],
+    ["a File", new File(["x"], "password.txt")],
+    ["an empty string", ""],
+  ])("rejects %s as passwordRequired", (_case, password) => {
+    expect(signInErrorsFor({ ...validInput, password })).toEqual({
+      password: "passwordRequired",
+    });
+  });
+
+  it.each([1, PASSWORD_MIN_LENGTH - 1, PASSWORD_MAX_LENGTH + 1, 200])(
+    "accepts a password of %i characters: length is a sign-up rule",
+    (length) => {
+      expect(
+        signInErrorsFor({ ...validInput, password: "a".repeat(length) }),
+      ).toEqual({});
+    },
+  );
+
+  it("keeps spaces at the ends of the password", () => {
+    const password = "  secret  ";
+
+    expect(signInSchema.parse({ ...validInput, password }).password).toBe(
+      password,
+    );
   });
 });
 

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import type { UserId } from "@/lib/db/ids";
@@ -29,3 +30,16 @@ export const getSession = cache(async (): Promise<Session | null> => {
     },
   };
 });
+
+/**
+ * The signed-in user, or a redirect to /sign-in. Call it in every page and
+ * Server Action that shows or changes the user's data: layouts don't re-run
+ * on navigation, and proxy.ts is only a UX shortcut, not the security check.
+ */
+export async function requireUser(): Promise<Session["user"]> {
+  const session = await getSession();
+  if (!session) {
+    redirect("/sign-in");
+  }
+  return session.user;
+}

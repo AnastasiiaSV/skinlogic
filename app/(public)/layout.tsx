@@ -24,13 +24,22 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
           >
             {t("brand")}
           </Link>
-          {/* TODO(auth): add "Sign in" once the auth library is chosen. */}
-          <nav aria-label={t("mainNavLabel")}>
+          <nav aria-label={t("mainNavLabel")} className="flex gap-6">
             <Link
               href="/ingredients"
               className="inline-flex h-11 items-center rounded-lg font-medium hover:text-primary"
             >
               {t("nav.ingredients")}
+            </Link>
+            {/* Static on purpose: reading the session here would make every
+                encyclopedia page dynamic. TODO(auth): in task 12 show the app
+                navigation instead when there is a session, behind <Suspense>
+                so the pages stay prerendered. */}
+            <Link
+              href="/sign-in"
+              className="inline-flex h-11 items-center rounded-lg font-medium hover:text-primary"
+            >
+              {t("signIn")}
             </Link>
           </nav>
         </div>

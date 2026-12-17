@@ -2,13 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
-import {
-  type AuthErrorCode,
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
-} from "@/lib/auth/credentials";
+import { PASSWORD_MIN_LENGTH } from "@/lib/auth/credentials";
 
 import { signUp } from "../actions";
+import { getAuthErrorMessages } from "../auth-error-messages";
 import {
   CredentialsForm,
   type CredentialsFormLabels,
@@ -25,27 +22,12 @@ export default async function SignUpPage() {
   const t = await getTranslations("SignUpPage");
   const tForm = await getTranslations("AuthForm");
 
-  // Spelled out rather than built from the codes in a loop: each message has
-  // its own ICU arguments, and only literal keys let t() type-check them.
-  const errors: Record<AuthErrorCode, string> = {
-    emailInvalid: tForm("errors.emailInvalid"),
-    emailTaken: tForm("errors.emailTaken"),
-    passwordRequired: tForm("errors.passwordRequired"),
-    passwordTooShort: tForm("errors.passwordTooShort", {
-      min: PASSWORD_MIN_LENGTH,
-    }),
-    passwordTooLong: tForm("errors.passwordTooLong", {
-      max: PASSWORD_MAX_LENGTH,
-    }),
-    invalidCredentials: tForm("errors.invalidCredentials"),
-    unexpected: tForm("errors.unexpected"),
-  };
   const labels: CredentialsFormLabels = {
     email: tForm("email"),
     password: tForm("password"),
     passwordHint: t("passwordHint", { min: PASSWORD_MIN_LENGTH }),
     submit: t("submit"),
-    errors,
+    errors: await getAuthErrorMessages(),
   };
 
   return (
