@@ -33,7 +33,7 @@ Source of truth for product, architecture and stack: the SkinLogic brief (https:
 - Next.js 16 (App Router, Cache Components, Turbopack), React 19, TypeScript strict
 - PostgreSQL (Docker locally via docker-compose, Neon in production)
 - ORM: **Drizzle** (+ raw SQL via `sql` where noted below)
-- Auth: Better Auth or Auth.js — **not decided yet**, don't pick one without asking
+- Auth: **Better Auth** (Drizzle adapter). Email + password, no email verification in the MVP. Separate `/sign-in` and `/sign-up` pages. Sign-up asks only for email and password; Better Auth's required `name` is set to the part of the email before `@`.
 - Tailwind CSS + shadcn/ui
 - Zod for every external boundary (forms, Server Actions, AI responses, seed data)
 - AI: `@anthropic-ai/sdk` first; one feature later migrates to Vercel AI SDK. Models: Claude Haiku 5.5 by default, Claude Sonnet 5.5 for hard photos
@@ -63,7 +63,7 @@ Before saying a task is done: run `pnpm typecheck`, `pnpm lint` and the relevant
 ```
 app/
   (public)/            # landing, ingredient encyclopedia (no login)
-  (auth)/              # sign-in
+  (auth)/              # sign-in, sign-up
   (app)/               # scan, shelf, routine — protected after auth (not yet)
   api/                 # route handlers (streaming, webhooks only)
 proxy.ts               # Next 16 name for middleware
@@ -92,6 +92,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 
 **Theme**
 - Colors, radius and type sizes live as tokens in `app/globals.css`. Never hardcode colors.
+- Exception: Satori (`ImageResponse` in `opengraph-image`) and `viewport.themeColor` can't read CSS variables. They use hex values (`lib/og/colors.ts`, the root layout), each mirroring a `globals.css` token; change both together.
 - Light theme only. Plus Jakarta Sans only, no monospace.
 - `dark:` classes in generated shadcn components are inert (no `.dark` class is ever set). Leave them as generated; don't write new ones.
 - Radius: controls and badges `rounded-lg` (4px), cards and sheets `rounded-xl` (~6px). Don't use `rounded-md` / `rounded-sm` for new UI.
@@ -110,7 +111,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 
 - Order on screen: avoid → warning → info. Summaries count levels in words ("1 to avoid, 1 caution").
 - "No data" (ingredient not in our DB) is NOT a severity: `CircleHelp` icon, grey, dashed border, `no-data` tokens.
-- Green (`primary`) belongs to the brand and the "No conflicts found" state; it never marks a severity. `destructive` is for delete actions only.
+- Green (`primary`) belongs to the brand and the "No conflicts found" state; it never marks a severity. `destructive` is for delete actions and form validation errors only..
 - Ingredient rows the AI was unsure about use `needs-check` tokens (light background, wavy underline), never severity colors.
 - Always label text written by AI (e.g. "Explanation · written by AI"). If it fails to load, findings computed by code stay visible.
 - Show the short disclaimer "Information only, not medical advice." under findings, in scan review and in the public footer. No modals or checkboxes before each check.
@@ -175,7 +176,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 
 ## Security
 
-- Every Server Action checks the session and validates input with Zod itself, and checks that the user owns the data. Proxy is not enough.
+- Every Server Action validates input with Zod itself, checks the session, and checks that the user owns the data. Proxy is not enough. Sign-in and sign-up are the only actions without a session check.
 - Secrets only in env; validate env with Zod at startup.
 - AI features only for logged-in users; per-user rate limits.
 
@@ -193,6 +194,5 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 
 ## Open decisions — ask, don't assume
 
-- Auth library (Better Auth vs Auth.js) and sign-in method
 - Tool-calling feature (AI assistant is the working idea)
 - Exact Zod schema for recognition output, the active-class list and the first 20–30 conflict rules
