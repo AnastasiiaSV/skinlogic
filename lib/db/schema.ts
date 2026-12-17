@@ -14,6 +14,10 @@ import type { IngredientFunction } from "@/lib/ingredients/functions";
 
 import type { ActiveClassId, IngredientAliasId, IngredientId } from "./ids";
 
+// drizzle-kit and the Better Auth adapter both read this file, so it has to
+// expose the auth tables too.
+export * from "./auth-schema";
+
 export const activeClasses = pgTable("active_classes", {
   // DB: Postgres generates the id; ALWAYS rejects ids supplied by an insert.
   // $type changes only the TypeScript type, the column stays an integer.

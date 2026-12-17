@@ -10,6 +10,11 @@ const envSchema = z.object({
   SITE_URL: z
     .url({ protocol: /^https?$/, error: "must be an http:// or https:// URL" })
     .default("http://localhost:3000"),
+  // Signs session cookies. No default: a secret committed to the repo would let
+  // anyone forge a session. Generate one with `openssl rand -base64 32`.
+  BETTER_AUTH_SECRET: z
+    .string({ error: "is required" })
+    .min(32, { error: "must be at least 32 characters" }),
 });
 
 export type Env = z.infer<typeof envSchema>;
