@@ -2,7 +2,7 @@
 
 SkinLogic reads the ingredient list from a photo of a skincare label, explains each ingredient, and checks the user's morning and evening routine for conflicts. The main rule is that a language model only reads images and writes text, while facts and rules live in PostgreSQL and in plain TypeScript. It is one Next.js 16 application (App Router) with no separate backend service.
 
-**Status:** the database schema, the ingredient seed, the public encyclopedia and sign-up/sign-in exist. Label recognition, matching and the routine check are designed but not built yet.
+**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. Label recognition, matching and the routine check are designed but not built yet.
 
 ## Data flow
 
@@ -39,9 +39,11 @@ app/               routes and layouts
   (auth)/          sign-in and sign-up pages, their Server Actions and form
   (app)/           the user's area: shelf, scan, routine (stubs; each page checks the session)
   api/auth/        Better Auth's route handler
+  api/session/     GET { signedIn } for the public header
 components/ui/     shadcn/ui components
 lib/
-  auth/            Better Auth instance and session helpers (server-only), credential schemas
+  auth/            Better Auth instance and session helpers (server-only); credential schemas,
+                   the `next` parameter (imported by proxy.ts) and the client-side session hint
   db/              Drizzle client (server-only), schema, migrations
   env/             environment variables validated with Zod
   ingredients/     ingredient functions and name normalization
@@ -54,6 +56,16 @@ proxy.ts           redirects to /sign-in from (app) pages when there is no sessi
 ```
 
 `lib/db` imports `server-only`, so the build fails if a Client Component imports it, even indirectly.
+
+## Sessions and protected pages
+
+See ADR 0013 and ADR 0014.
+
+1. **proxy.ts** runs before a `GET` or `HEAD` to `/shelf`, `/scan` or `/routine`. Without a session cookie it answers `307` to `/sign-in?next=<path>`. It only checks that the cookie exists, so it is a shortcut, not the access check.
+2. **`requireUser(next)`** on each page reads the session from the database and redirects to `/sign-in?next=<path>` without one. It runs inside `<Suspense>`, so the rest of the page stays prerendered. Every Server Action checks the session itself.
+3. **Sign-in and sign-up** carry `next` in a hidden field and redirect there after success. Only paths under the three app pages are accepted; anything else falls back to `/shelf`. A signed-in user who opens either page is sent to `next`.
+4. **Sign-out** is a Server Action that deletes the session row and the cookie. The client then loads `/` from scratch, so no signed-in page stays in the DOM or the router cache.
+5. **The public header** stays prerendered. A small client component asks `GET /api/session` after hydration and shows the app navigation to signed-in users. The answer only picks the navigation; it grants nothing.
 
 ## Data model
 
@@ -137,3 +149,4 @@ erDiagram
 - [0011: Encyclopedia search: trigram index, typo fallback, minimum query length](adr/0011-trigram-search-with-typo-fallback.md)
 - [0012: Open Graph images for ingredient pages, prerendered from the database](adr/0012-open-graph-images-prerendered-from-db.md)
 - [0013: Better Auth with email and password, database sessions, Server Actions as the only entrance](adr/0013-better-auth-email-password.md)
+- [0014: Protected pages, sign-out and navigation in the public header](adr/0014-protected-pages-sign-out-public-nav.md)

@@ -1,6 +1,6 @@
 # 0013: Better Auth with email and password, database sessions, Server Actions as the only entrance
 
-Status: Accepted · Date: 2026-12-17
+Status: Accepted · Date: 2026-12-17 · Session length and the deferred `"use cache: private"` question amended by ADR 0014
 
 ## Context
 
