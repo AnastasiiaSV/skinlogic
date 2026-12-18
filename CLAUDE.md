@@ -65,7 +65,7 @@ app/
   (public)/            # landing, ingredient encyclopedia (no login)
   (auth)/              # sign-in, sign-up
   (app)/               # scan, shelf, routine — protected after auth (not yet)
-  api/                 # route handlers (streaming, webhooks only)
+  api/                 # route handlers (streaming, webhooks, /api/session)
 proxy.ts               # Next 16 name for middleware
 lib/
   db/                  # Drizzle client, schema, raw-SQL queries — server-only
@@ -81,7 +81,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 
 - Server Components by default. Add `'use client'` only for interactivity (photo upload, ingredient editing, routine drag-n-drop) or browser-only state such as the current path, and keep client islands small. Only serializable props cross the boundary.
 - Data fetching: `async` Server Components, no `useEffect` fetching.
-- Mutations: Server Actions + Zod + `useActionState`. Route handlers only for streaming and external callers.
+- Mutations: Server Actions + Zod + `useActionState`. Route handlers only for streaming and external callers, plus one exception: `GET /api/session` returns `{ signedIn }` for the public header's client island (ADR 0014).
 - `middleware` is called `proxy` in Next 16 (`proxy.ts`). Proxy is a UX redirect, **not** the security boundary.
 - `params` and `searchParams` are Promises — `await` them.
 - Caching via Cache Components (`'use cache'`, `cacheTag`, `cacheLife`); invalidate with tags after mutations. Check the current Next 16 docs for exact `revalidateTag` / `updateTag` semantics before using them, and explain the choice.
