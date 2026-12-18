@@ -1,6 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef } from "react";
+import {
+  type ReactNode,
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +30,12 @@ interface CredentialsFormProps {
   action: (state: AuthFormState, formData: FormData) => Promise<AuthFormState>;
   labels: CredentialsFormLabels;
   passwordAutoComplete: "new-password" | "current-password";
+  /**
+   * Rendered first inside the form. The page puts a <Suspense> with the
+   * hidden `next` field here. It is a Server Component passed in as a prop,
+   * so it renders on the server and this form stays in the static shell.
+   */
+  hiddenFields?: ReactNode;
 }
 
 const initialState: AuthFormState = { email: "" };
@@ -33,6 +45,7 @@ export function CredentialsForm({
   action,
   labels,
   passwordAutoComplete,
+  hiddenFields,
 }: CredentialsFormProps) {
   // React: useActionState keeps the action's last result as state. formAction
   // goes into <form action>; without JavaScript the browser posts the form and
@@ -79,6 +92,7 @@ export function CredentialsForm({
     // cover our messages. type="email" and required stay for keyboards,
     // autofill and assistive technology.
     <form action={formAction} noValidate className="flex flex-col gap-6">
+      {hiddenFields}
       <div className="flex flex-col gap-2">
         <Label htmlFor={emailId}>{labels.email}</Label>
         {/* React resets the form after an action, so the typed email comes

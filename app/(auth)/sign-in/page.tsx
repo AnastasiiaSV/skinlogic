@@ -1,20 +1,27 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 
 import { signIn } from "../actions";
 import { getAuthErrorMessages } from "../auth-error-messages";
+import { AuthSwitchLink, SwitchLink } from "../auth-switch-link";
 import {
   CredentialsForm,
   type CredentialsFormLabels,
 } from "../credentials-form";
+import { NextPathField } from "../next-path-field";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("SignInPage");
   return { title: t("title") };
 }
 
-export default async function SignInPage() {
+// Next.js: searchParams is a Promise, passed on unawaited. Only the components
+// that await it under <Suspense> depend on the request; the rest is the
+// prerendered static shell. See the sign-up page.
+export default async function SignInPage({
+  searchParams,
+}: PageProps<"/sign-in">) {
   const t = await getTranslations("SignInPage");
   const tForm = await getTranslations("AuthForm");
 
@@ -33,15 +40,23 @@ export default async function SignInPage() {
         action={signIn}
         labels={labels}
         passwordAutoComplete="current-password"
+        hiddenFields={
+          <Suspense>
+            <NextPathField searchParams={searchParams} />
+          </Suspense>
+        }
       />
       <p className="text-muted-foreground">
         {t("noAccount")}{" "}
-        <Link
-          href="/sign-up"
-          className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
+        <Suspense
+          fallback={<SwitchLink href="/sign-up">{t("signUpLink")}</SwitchLink>}
         >
-          {t("signUpLink")}
-        </Link>
+          <AuthSwitchLink
+            page="/sign-up"
+            label={t("signUpLink")}
+            searchParams={searchParams}
+          />
+        </Suspense>
       </p>
     </div>
   );

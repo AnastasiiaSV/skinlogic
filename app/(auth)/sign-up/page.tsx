@@ -1,24 +1,32 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/credentials";
 
 import { signUp } from "../actions";
 import { getAuthErrorMessages } from "../auth-error-messages";
+import { AuthSwitchLink, SwitchLink } from "../auth-switch-link";
 import {
   CredentialsForm,
   type CredentialsFormLabels,
 } from "../credentials-form";
+import { NextPathField } from "../next-path-field";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("SignUpPage");
   return { title: t("title") };
 }
 
-// Next.js: nothing here depends on the request, so the page is prerendered at
-// build time. The form posts to the Server Action, which runs per request.
-export default async function SignUpPage() {
+// Next.js: the heading, the form fields and the button are prerendered at
+// build time into the static shell. Only the hidden `next` field and the
+// switch link read searchParams, so only they wait for the request, each in
+// its own <Suspense>. searchParams is a Promise: awaiting it here would make
+// the whole page dynamic, so it is passed on unawaited. The form posts to the
+// Server Action, which runs per request.
+export default async function SignUpPage({
+  searchParams,
+}: PageProps<"/sign-up">) {
   const t = await getTranslations("SignUpPage");
   const tForm = await getTranslations("AuthForm");
 
@@ -37,15 +45,23 @@ export default async function SignUpPage() {
         action={signUp}
         labels={labels}
         passwordAutoComplete="new-password"
+        hiddenFields={
+          <Suspense>
+            <NextPathField searchParams={searchParams} />
+          </Suspense>
+        }
       />
       <p className="text-muted-foreground">
         {t("haveAccount")}{" "}
-        <Link
-          href="/sign-in"
-          className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
+        <Suspense
+          fallback={<SwitchLink href="/sign-in">{t("signInLink")}</SwitchLink>}
         >
-          {t("signInLink")}
-        </Link>
+          <AuthSwitchLink
+            page="/sign-in"
+            label={t("signInLink")}
+            searchParams={searchParams}
+          />
+        </Suspense>
       </p>
     </div>
   );

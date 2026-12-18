@@ -14,6 +14,7 @@ import {
   signInSchema,
   signUpSchema,
 } from "@/lib/auth/credentials";
+import { safeNextPath } from "@/lib/auth/next-path";
 import { safeErrorFields } from "@/lib/auth/safe-error";
 
 // No session check in this file: sign-up and sign-in are the only public
@@ -63,7 +64,9 @@ export async function signUp(
 
   // Next.js: redirect() works by throwing. Inside the try, the catch above
   // would swallow it and report an error after a successful sign-up.
-  redirect("/shelf");
+  // The `next` field comes from the client like any other input, whatever
+  // value our form rendered, so it goes through safeNextPath again here.
+  redirect(safeNextPath(formData.get("next")));
 }
 
 // Answers Better Auth gives for credentials that match no account. One message
@@ -98,5 +101,5 @@ export async function signIn(
     return { email, formError: "unexpected" };
   }
 
-  redirect("/shelf");
+  redirect(safeNextPath(formData.get("next")));
 }
