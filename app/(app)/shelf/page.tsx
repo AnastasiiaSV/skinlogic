@@ -14,6 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ShelfPage() {
   const t = await getTranslations("ShelfPage");
   const tCommon = await getTranslations("Common");
+  const tSignOut = await getTranslations("SignOutButton");
 
   return (
     <div className="flex flex-col gap-2">
@@ -21,19 +22,25 @@ export default async function ShelfPage() {
       {/* Next.js: requireUser reads the session cookie, which exists only per
           request. With Cache Components, reading it outside <Suspense> is a
           build error: the heading above is prerendered into the static shell,
-          and only this part waits for the request. The fallback has the
-          same layout: a line of text and a 44px (h-11) block in place of the
-          button, so nothing jumps when the email and the button stream in. */}
-      <Suspense
-        fallback={
-          <div aria-hidden className="flex flex-col gap-3">
-            <p className="text-muted-foreground">&nbsp;</p>
-            <div className="h-11" />
-          </div>
-        }
-      >
-        <SignedInAs />
-      </Suspense>
+          and only this part waits for the request. The fallback keeps the
+          line's height, so nothing jumps when the email streams in. */}
+      <div className="flex flex-col gap-3">
+        <Suspense
+          fallback={
+            <p aria-hidden className="text-muted-foreground">
+              &nbsp;
+            </p>
+          }
+        >
+          <SignedInAs />
+        </Suspense>
+        {/* In the static shell, not in SignedInAs: it needs no session data,
+            and streamed content stays hidden without JavaScript, so there the
+            button would never show. */}
+        <SignOutButton
+          labels={{ signOut: tSignOut("label"), failed: tSignOut("failed") }}
+        />
+      </div>
       <p className="text-muted-foreground">{tCommon("comingSoon")}</p>
     </div>
   );
@@ -42,16 +49,10 @@ export default async function ShelfPage() {
 async function SignedInAs() {
   const user = await requireUser("/shelf");
   const t = await getTranslations("ShelfPage");
-  const tSignOut = await getTranslations("SignOutButton");
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-muted-foreground">
-        {t("signedInAs", { email: user.email })}
-      </p>
-      <SignOutButton
-        labels={{ signOut: tSignOut("label"), failed: tSignOut("failed") }}
-      />
-    </div>
+    <p className="text-muted-foreground">
+      {t("signedInAs", { email: user.email })}
+    </p>
   );
 }

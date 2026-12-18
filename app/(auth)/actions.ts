@@ -109,8 +109,8 @@ export async function signIn(
 
 export type SignOutState = { status: "idle" | "signedOut" | "failed" };
 
-// No parameters: useActionState passes (previous state, form data), and this
-// action needs neither. A function with fewer parameters still fits the type.
+// No parameters: SignOutButton calls it directly, and as a form action (without
+// JavaScript) it gets the form data, which it doesn't need.
 export async function signOut(): Promise<SignOutState> {
   // No session (signed out in another tab, the cookie is already gone): the
   // user is signed out either way, so this is success, not an error.
@@ -130,5 +130,6 @@ export async function signOut(): Promise<SignOutState> {
   }
 
   // No redirect: the client reloads the page itself (see SignOutButton).
+  // Without JavaScript the page renders again and requireUser() redirects.
   return { status: "signedOut" };
 }
