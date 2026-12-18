@@ -17,8 +17,7 @@ const navItems = [
 
 // Each page checks the session itself with requireUser(): a check in this
 // layout wouldn't be enough, because layouts don't re-run on navigation.
-// Server Actions must check it too. /shelf does. TODO(auth): /scan and
-// /routine are stubs without a check yet; task 12 adds it.
+// Server Actions must check it too. proxy.ts only redirects early.
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const t = await getTranslations("Shell");
 

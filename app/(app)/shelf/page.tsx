@@ -36,7 +36,7 @@ export default async function ShelfPage() {
 }
 
 async function SignedInAs() {
-  const user = await requireUser();
+  const user = await requireUser("/shelf");
   const t = await getTranslations("ShelfPage");
 
   return (

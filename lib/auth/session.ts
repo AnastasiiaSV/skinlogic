@@ -7,6 +7,7 @@ import { cache } from "react";
 import type { UserId } from "@/lib/db/ids";
 
 import { auth } from "./index";
+import { authPageHref } from "./next-path";
 
 export type Session = { user: { id: UserId; email: string } };
 
@@ -35,11 +36,15 @@ export const getSession = cache(async (): Promise<Session | null> => {
  * The signed-in user, or a redirect to /sign-in. Call it in every page and
  * Server Action that shows or changes the user's data: layouts don't re-run
  * on navigation, and proxy.ts is only a UX shortcut, not the security check.
+ *
+ * `next` is where to come back after sign-in: the calling page's own path,
+ * e.g. requireUser("/scan"). A Server Component doesn't know its URL, so the
+ * page passes it as a literal.
  */
-export async function requireUser(): Promise<Session["user"]> {
+export async function requireUser(next: string): Promise<Session["user"]> {
   const session = await getSession();
   if (!session) {
-    redirect("/sign-in");
+    redirect(authPageHref("/sign-in", next));
   }
   return session.user;
 }

@@ -37,7 +37,7 @@ Code is grouped by domain, not by technical layer. Unit tests sit next to the co
 app/               routes and layouts
   (public)/        pages that need no login
   (auth)/          sign-in and sign-up pages, their Server Actions and form
-  (app)/           the user's area: shelf, scan, routine (stubs; only shelf checks the session yet)
+  (app)/           the user's area: shelf, scan, routine (stubs; each page checks the session)
   api/auth/        Better Auth's route handler
 components/ui/     shadcn/ui components
 lib/
@@ -50,6 +50,7 @@ seed/
   schema.ts        validation of the seed data
   index.ts         writes the seed to the database
 instrumentation.ts checks the environment when the server starts
+proxy.ts           redirects to /sign-in from (app) pages when there is no session cookie
 ```
 
 `lib/db` imports `server-only`, so the build fails if a Client Component imports it, even indirectly.
