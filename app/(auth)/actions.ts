@@ -4,6 +4,7 @@
 "use server";
 
 import { isAPIError } from "better-auth/api";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/lib/auth";
@@ -16,9 +17,11 @@ import {
 } from "@/lib/auth/credentials";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { safeErrorFields } from "@/lib/auth/safe-error";
+import { getSession } from "@/lib/auth/session";
 
-// No session check in this file: sign-up and sign-in are the only public
-// Server Actions. Everything else must check the session and data ownership.
+// signUp and signIn check no session: they are the only public Server Actions.
+// signOut reads the session and does nothing without one. Every other action
+// must check the session and data ownership.
 
 function typedEmail(formData: FormData): string {
   const email = formData.get("email");
@@ -102,4 +105,30 @@ export async function signIn(
   }
 
   redirect(safeNextPath(formData.get("next")));
+}
+
+export type SignOutState = { status: "idle" | "signedOut" | "failed" };
+
+// No parameters: useActionState passes (previous state, form data), and this
+// action needs neither. A function with fewer parameters still fits the type.
+export async function signOut(): Promise<SignOutState> {
+  // No session (signed out in another tab, the cookie is already gone): the
+  // user is signed out either way, so this is success, not an error.
+  if (!(await getSession())) {
+    return { status: "signedOut" };
+  }
+
+  try {
+    // Deletes the session row; nextCookies() clears the cookie. If the DELETE
+    // fails, Better Auth only logs it and doesn't throw: the cookie is still
+    // cleared and the user sees a normal sign-out, but the row stays valid
+    // until it expires. Without the cookie it can't be used from this browser.
+    await auth.api.signOut({ headers: await headers() });
+  } catch (error) {
+    console.error("Sign-out failed", safeErrorFields(error));
+    return { status: "failed" };
+  }
+
+  // No redirect: the client reloads the page itself (see SignOutButton).
+  return { status: "signedOut" };
 }

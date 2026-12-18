@@ -3,7 +3,7 @@ import { DrizzleQueryError } from "drizzle-orm";
 import { DatabaseError } from "pg";
 import { describe, expect, it } from "vitest";
 
-import { safeErrorFields } from "@/lib/auth/safe-error";
+import { safeErrorFields, safeLogArgs } from "@/lib/auth/safe-error";
 
 const email = "person@example.com";
 const passwordHash = "3f1c9a:9b8e7d6c5b4a39281706f5e4d3c2b1a0";
@@ -63,5 +63,40 @@ describe("safeErrorFields", () => {
 
   it("logs only the type of a thrown non-error", () => {
     expect(safeErrorFields(`bad ${email}`)).toEqual({ name: "string" });
+  });
+});
+
+describe("safeLogArgs", () => {
+  const sessionToken = "Xq7vK2mN9pL4rT8wY1zB3cD5fG6hJ0aS";
+
+  // What Better Auth logs when deleting the session row fails on sign-out.
+  function failedSessionDelete() {
+    return new DrizzleQueryError(
+      'delete from "sessions" where "sessions"."token" = $1',
+      [sessionToken],
+      new DatabaseError("connection terminated", 0, "error"),
+    );
+  }
+
+  it("reduces an error to its safe fields, without the session token", () => {
+    const error = failedSessionDelete();
+    // The premise: the token is in the raw error.
+    expect(error.message).toContain(sessionToken);
+
+    const logged = safeLogArgs([error]);
+
+    expect(logged).toEqual([{ name: "Error" }]);
+    expect(JSON.stringify(logged)).not.toContain(sessionToken);
+  });
+
+  it("omits plain objects and strings", () => {
+    expect(safeLogArgs([{ provider: "x" }, `token ${sessionToken}`])).toEqual([
+      "[omitted]",
+      "[omitted]",
+    ]);
+  });
+
+  it("returns an empty list for no arguments", () => {
+    expect(safeLogArgs([])).toEqual([]);
   });
 });

@@ -24,6 +24,10 @@
     "title": "Shelf",
     "signedInAs": "Signed in as {email}"
   },
+  "SignOutButton": {
+    "label": "Sign out",
+    "failed": "Couldn't sign out. Please try again."
+  },
   "ScanPage": {
     "title": "Scan"
   },

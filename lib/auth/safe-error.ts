@@ -34,3 +34,16 @@ export function safeErrorFields(error: unknown): SafeErrorFields {
   }
   return fields;
 }
+
+/**
+ * Log arguments with nothing sensitive left in them. Better Auth passes raw
+ * errors to its logger, e.g. a failed session DELETE whose DrizzleQueryError
+ * message holds the session token, or a failed user insert with the password
+ * hash. An Error is reduced to safeErrorFields; anything else is omitted,
+ * because we can't know what a plain object or string carries.
+ */
+export function safeLogArgs(args: unknown[]): unknown[] {
+  return args.map((arg) =>
+    arg instanceof Error ? safeErrorFields(arg) : "[omitted]",
+  );
+}
