@@ -55,7 +55,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
 
   return (
     <html lang={locale} className={`${plusJakartaSans.variable} antialiased`}>
-      <body className="flex min-h-dvh flex-col">{children}</body>
+      {/* On phones the public header can show the app's tab bar, fixed at the
+          bottom (PublicNav). The padding keeps the footer from hiding under
+          it: 4rem of links + its 1px top border + safe area. In (app) the tab
+          bar has no data-public-tab-bar; there <main> reserves the room. */}
+      <body className="flex min-h-dvh flex-col max-md:has-[[data-public-tab-bar]]:pb-[calc(4rem+1px+env(safe-area-inset-bottom))]">
+        {children}
+      </body>
     </html>
   );
 }

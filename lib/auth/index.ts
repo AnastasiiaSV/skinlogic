@@ -66,7 +66,9 @@ export const auth = betterAuth({
   // open would mean two entrances with half the protection each. Closing the
   // HTTP paths leaves one place to validate and, in week 4, to rate-limit.
   // This affects only the HTTP router: auth.api.signUpEmail still works.
-  disabledPaths: ["/sign-up/email", "/sign-in/email"],
+  // /get-session is closed too: it returns the session token in its JSON. The
+  // client asks our own /api/session, which answers only { signedIn }.
+  disabledPaths: ["/sign-up/email", "/sign-in/email", "/get-session"],
   // Next.js: a Server Action cannot return a Set-Cookie header the way a route
   // handler does; cookies must be set through next/headers. nextCookies() copies
   // the cookies Better Auth sets into it. Without it, sign-in succeeds on the

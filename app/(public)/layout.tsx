@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
+import { AppNav } from "../(app)/app-nav";
+
+import { PublicNav } from "./public-nav";
+
 // Next.js: a folder in parentheses is a route group. It gives its pages a shared
 // layout without adding a URL segment: (public)/page.tsx is still "/".
 //
@@ -24,24 +28,14 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
           >
             {t("brand")}
           </Link>
-          <nav aria-label={t("mainNavLabel")} className="flex gap-6">
-            <Link
-              href="/ingredients"
-              className="inline-flex h-11 items-center rounded-lg font-medium hover:text-primary"
-            >
-              {t("nav.ingredients")}
-            </Link>
-            {/* Static on purpose: reading the session here would make every
-                encyclopedia page dynamic. TODO(auth): in task 12 show the app
-                navigation instead when there is a session, behind <Suspense>
-                so the pages stay prerendered. */}
-            <Link
-              href="/sign-in"
-              className="inline-flex h-11 items-center rounded-lg font-medium hover:text-primary"
-            >
-              {t("signIn")}
-            </Link>
-          </nav>
+          <PublicNav
+            appNav={<AppNav />}
+            labels={{
+              mainNavLabel: t("mainNavLabel"),
+              ingredients: t("nav.ingredients"),
+              signIn: t("signIn"),
+            }}
+          />
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-160 flex-1 flex-col px-page py-8">
