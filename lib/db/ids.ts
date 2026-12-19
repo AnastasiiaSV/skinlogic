@@ -8,3 +8,4 @@ export type IngredientId = number & z.$brand<"IngredientId">;
 export type IngredientAliasId = number & z.$brand<"IngredientAliasId">;
 // A Postgres uuid, which reaches JavaScript as a string.
 export type UserId = string & z.$brand<"UserId">;
+export type ProductId = string & z.$brand<"ProductId">;
