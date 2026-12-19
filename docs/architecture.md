@@ -2,7 +2,7 @@
 
 SkinLogic reads the ingredient list from a photo of a skincare label, explains each ingredient, and checks the user's morning and evening routine for conflicts. The main rule is that a language model only reads images and writes text, while facts and rules live in PostgreSQL and in plain TypeScript. It is one Next.js 16 application (App Router) with no separate backend service.
 
-**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. Label recognition, matching and the routine check are designed but not built yet.
+**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. The schema for the shelf and the routine exists too, but the shelf UI, saving a product and the routine check do not yet. Label recognition and matching are designed but not built yet.
 
 ## Data flow
 
@@ -47,6 +47,10 @@ lib/
   db/              Drizzle client (server-only), schema, migrations
   env/             environment variables validated with Zod
   ingredients/     ingredient functions and name normalization
+  routine/         the AM/PM constant for now; conflict rules come next
+scripts/           local-database tooling: explain-search (search EXPLAIN report),
+                   check-shelf-schema (constraint and cascade check), local-database
+                   (refuses any non-local DATABASE_URL)
 seed/
   data/            active classes, ingredients, ambiguous names
   schema.ts        validation of the seed data
@@ -134,6 +138,49 @@ erDiagram
 - The password hash lives in `accounts`, one row per way to sign in, so another provider can be added later without changing `users`.
 - `verifications` holds short-lived email tokens. It is empty while there is no email verification.
 
+The shelf and the routine (ADR 0015):
+
+```mermaid
+erDiagram
+  users ||--o{ products : "owns (CASCADE)"
+  products ||--o{ product_ingredients : "lists (CASCADE)"
+  ingredients |o--o{ product_ingredients : "is identified as (RESTRICT)"
+  products ||--o{ routine_items : "is a step in (CASCADE, on user_id + product_id)"
+
+  products {
+    uuid id PK
+    uuid user_id FK "unique with id"
+    text name
+    text brand "nullable"
+    text ingredients_hash "SHA-256 of the names in label order"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  product_ingredients {
+    uuid product_id PK,FK
+    smallint position PK "place on the label, from 1"
+    text label "the name as the user confirmed it"
+    integer ingredient_id FK "nullable: No data"
+  }
+  routine_items {
+    uuid product_id PK,FK
+    text time_of_day PK "am or pm"
+    uuid user_id FK "the product's owner"
+    smallint position "unique per user and time of day"
+  }
+  ingredients {
+    integer id PK
+  }
+  users {
+    uuid id PK
+  }
+```
+
+- A label name we don't know is still saved, with an empty `ingredient_id`. It is shown as "No data" and skipped by the routine check.
+- A routine step stores the user together with the product, and the database checks that the pair exists in `products`. So a routine can only contain the user's own products.
+- Two steps of one routine cannot share a position. The database checks this at the end of each statement, so moving a step up or down swaps two positions in one `UPDATE`.
+- Deleting a product removes its ingredients and its routine steps, leaving a gap in the step positions. Deleting a user removes all their products the same way. An ingredient used in any product cannot be deleted.
+
 ## Decisions
 
 - [0001: Drizzle over Prisma](adr/0001-drizzle-over-prisma.md)
@@ -150,3 +197,4 @@ erDiagram
 - [0012: Open Graph images for ingredient pages, prerendered from the database](adr/0012-open-graph-images-prerendered-from-db.md)
 - [0013: Better Auth with email and password, database sessions, Server Actions as the only entrance](adr/0013-better-auth-email-password.md)
 - [0014: Protected pages, sign-out and navigation in the public header](adr/0014-protected-pages-sign-out-public-nav.md)
+- [0015: Shelf and routine schema](adr/0015-shelf-and-routine-schema.md)
