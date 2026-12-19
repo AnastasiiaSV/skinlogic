@@ -43,6 +43,13 @@
       "when": 1797659617928,
       "tag": "0005_add_shelf_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797660931622,
+      "tag": "0006_routine_items_deferrable_step_order",
+      "breakpoints": true
     }
   ]
 }

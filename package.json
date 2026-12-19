@@ -16,6 +16,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx --conditions=react-server seed/index.ts",
     "db:explain-search": "tsx --conditions=react-server scripts/explain-search.ts",
+    "db:check-shelf-schema": "tsx --conditions=react-server scripts/check-shelf-schema.ts",
     "prepare": "husky"
   },
   "dependencies": {

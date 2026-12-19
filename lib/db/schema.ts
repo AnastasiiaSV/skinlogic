@@ -313,9 +313,14 @@ export const routineItems = pgTable(
       )})`,
     ),
     check("routine_items_position_positive", sql`${table.position} > 0`),
-    // Unique step order per slot: added as a DEFERRABLE constraint in a custom
-    // migration (task 13b), Drizzle cannot express it. Its index, led by
-    // user_id, will also serve loading a user's routine.
+    // DB: unique step order per slot, routine_items_slot_position_unique on
+    // (user_id, time_of_day, position), is added by migration 0006, not here.
+    // It is DEFERRABLE INITIALLY IMMEDIATE: uniqueness is checked at the end of
+    // each statement, not after each row, so moving a step up or down swaps two
+    // positions in one UPDATE. Drizzle cannot express DEFERRABLE, so drizzle-kit
+    // does not see this constraint: changing user_id, time_of_day or position
+    // needs a new custom migration that updates it by hand. Its index also
+    // serves reading a user's routine in step order.
   ],
 );
 
