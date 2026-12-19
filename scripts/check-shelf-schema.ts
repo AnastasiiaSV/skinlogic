@@ -34,6 +34,7 @@ import { assertLocalDatabaseUrl } from "./local-database";
 const CHECK_VIOLATION = "23514";
 const UNIQUE_VIOLATION = "23505";
 const FOREIGN_KEY_VIOLATION = "23503";
+const RESTRICT_VIOLATION = "23001";
 
 const VALID_HASH = "a".repeat(64);
 const PREFIX = "check-shelf-";
@@ -97,11 +98,12 @@ async function runScenarios(
   // scenario does not break the rest.
   async function expectViolation(
     name: string,
-    sqlState: string,
+    sqlState: string | readonly string[],
     constraint: string,
     run: () => Promise<unknown>,
   ): Promise<void> {
-    const expected = `${sqlState} ${constraint}`;
+    const sqlStates = typeof sqlState === "string" ? [sqlState] : sqlState;
+    const expected = `${sqlStates.join(" or ")} ${constraint}`;
     await client.query("savepoint scenario");
     let actual = "no error";
     try {
@@ -112,7 +114,8 @@ async function runScenarios(
       // A negative scenario never keeps its changes, even if it wrongly passed.
       await client.query("rollback to savepoint scenario");
     }
-    results.push({ name, expected, actual, ok: actual === expected });
+    const ok = sqlStates.some((code) => actual === `${code} ${constraint}`);
+    results.push({ name, expected, actual, ok });
   }
 
   // Positive scenarios keep their changes (RELEASE): later scenarios build on
@@ -333,12 +336,31 @@ async function runScenarios(
     },
   );
   await expectViolation(
-    "13. delete an ingredient in use",
-    // Not 23001 (restrict_violation): Postgres reports ON DELETE RESTRICT,
-    // like NO ACTION, as foreign_key_violation.
-    FOREIGN_KEY_VIOLATION,
+    "13a. delete an ingredient in use",
+    // The code depends on the Postgres version: up to 17 ON DELETE RESTRICT is
+    // reported as foreign_key_violation (23503), from 18 as restrict_violation
+    // (23001). Both are accepted so an upgrade, local or on Neon, does not
+    // break the check; 13b below tells RESTRICT from NO ACTION instead.
+    [FOREIGN_KEY_VIOLATION, RESTRICT_VIOLATION],
     "product_ingredients_ingredient_id_ingredients_id_fk",
     () => conn.delete(ingredients).where(eq(ingredients.id, glycerin.id)),
+  );
+  await expectSuccess(
+    "13b. ingredient FK delete rule",
+    "confdeltype r (RESTRICT)",
+    async () => {
+      // Up to Postgres 17 the error above is the same for NO ACTION, the
+      // default, so only the catalog shows that onDelete: "restrict" is in
+      // place. conname is unique per table, not per schema: hence conrelid.
+      const { rows } = await conn.execute<{ confdeltype: string }>(sql`
+        select confdeltype
+        from pg_catalog.pg_constraint
+        where conname = 'product_ingredients_ingredient_id_ingredients_id_fk'
+          and conrelid = 'public.product_ingredients'::regclass
+      `);
+      const deleteRule = rows[0]?.confdeltype ?? "(constraint not found)";
+      return `confdeltype ${deleteRule}${deleteRule === "r" ? " (RESTRICT)" : ""}`;
+    },
   );
 
   // Positive scenarios, in order: each builds on the previous ones.
