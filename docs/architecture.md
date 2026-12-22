@@ -2,7 +2,7 @@
 
 SkinLogic reads the ingredient list from a photo of a skincare label, explains each ingredient, and checks the user's morning and evening routine for conflicts. The main rule is that a language model only reads images and writes text, while facts and rules live in PostgreSQL and in plain TypeScript. It is one Next.js 16 application (App Router) with no separate backend service.
 
-**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. The schema for the shelf and the routine exists too, but the shelf UI, saving a product and the routine check do not yet. Label recognition and matching are designed but not built yet.
+**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. The schema for the shelf and the routine exists too, but the shelf UI, saving a product and the routine check do not yet. Parsing a pasted ingredient list and matching its names to ingredients exist as functions in `lib/ingredients`, but no UI uses them yet. Label recognition from a photo is designed but not built.
 
 ## Data flow
 
@@ -17,14 +17,14 @@ flowchart LR
   db -->|ingredient_aliases| match
 
   classDef planned stroke-dasharray: 5 5
-  class photo,llm,zod,match,review planned
+  class photo,llm,zod,review planned
 ```
 
 Dashed steps are planned.
 
 1. The LLM turns the photo into JSON: the names in label order, each with a proposed INCI name. INCI is the international naming system used on cosmetic labels.
 2. Zod checks the shape of the JSON. A response that does not fit the schema goes no further.
-3. Code normalizes each name and looks it up in `ingredient_aliases`. A name without a match is shown as "no data"; nothing is guessed.
+3. Code normalizes each name and looks it up in `ingredient_aliases`: the exact name, then the name without percentages, then the name outside brackets, then the content of the brackets. The names of a whole list are fetched in one query. A name without a match is shown as "no data"; nothing is guessed. Matching, and the parser that splits a pasted list into names, exist but are not connected to the UI yet (ADR 0016).
 4. The user corrects the list before it is saved. The photo is not stored.
 
 Ingredient facts come from versioned files in `seed/data`. The seed script validates all of them before its first query and writes them in one transaction, so it can be run repeatedly.
@@ -46,7 +46,8 @@ lib/
                    the `next` parameter (imported by proxy.ts) and the client-side session hint
   db/              Drizzle client (server-only), schema, migrations
   env/             environment variables validated with Zod
-  ingredients/     ingredient functions and name normalization
+  ingredients/     name normalization, parsing a pasted list, matching names to ingredients,
+                   the composition hash, encyclopedia queries and search
   routine/         the AM/PM constant for now; conflict rules come next
 scripts/           local-database tooling: explain-search (search EXPLAIN report),
                    check-shelf-schema (constraint and cascade check), local-database
@@ -83,6 +84,7 @@ erDiagram
     text slug UK
     text name
     text description "nullable"
+    text usage_note "nullable"
   }
   ingredients {
     integer id PK
@@ -102,6 +104,7 @@ erDiagram
     integer id PK
     integer ingredient_id FK
     text alias UK "lowercase, trimmed"
+    text label "the spelling shown to users"
   }
 ```
 
@@ -198,3 +201,4 @@ erDiagram
 - [0013: Better Auth with email and password, database sessions, Server Actions as the only entrance](adr/0013-better-auth-email-password.md)
 - [0014: Protected pages, sign-out and navigation in the public header](adr/0014-protected-pages-sign-out-public-nav.md)
 - [0015: Shelf and routine schema](adr/0015-shelf-and-routine-schema.md)
+- [0016: Parsing and matching label ingredients](adr/0016-parsing-and-matching-label-ingredients.md)
