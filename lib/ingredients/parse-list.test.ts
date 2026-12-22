@@ -46,6 +46,26 @@ describe("parseIngredientList", () => {
       expected: ["Retinol 0,3 %", "Aqua"],
     },
     {
+      description: "keeps a locant followed by an en dash",
+      text: "Aqua, 1,2\u2013Hexanediol, Glycerin",
+      expected: ["Aqua", "1,2\u2013Hexanediol", "Glycerin"],
+    },
+    {
+      description: "keeps a locant followed by a minus sign",
+      text: "Aqua, 1,2\u2212Hexanediol",
+      expected: ["Aqua", "1,2\u2212Hexanediol"],
+    },
+    {
+      description: "keeps consecutive locants with dashes",
+      text: "1,2\u2013Hexanediol, 1,3\u2013Butylene Glycol",
+      expected: ["1,2\u2013Hexanediol", "1,3\u2013Butylene Glycol"],
+    },
+    {
+      description: "splits on fullwidth and ideographic commas",
+      text: "Aqua\uFF0CGlycerin\u3001Retinol",
+      expected: ["Aqua", "Glycerin", "Retinol"],
+    },
+    {
       description: "splits numbers followed by neither - nor %",
       text: "CI 77491,77492",
       expected: ["CI 77491", "77492"],

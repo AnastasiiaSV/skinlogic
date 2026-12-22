@@ -10,9 +10,17 @@
 const MARKS_AND_INVISIBLES =
   /[*†‡®™©\uFF0A\u2070\u00B9\u00B2\u00B3\u2074-\u2079\u00AD\u200B-\u200D\u2060]/g;
 
-// Hyphen, non-breaking hyphen, figure dash, en dash, em dash, horizontal bar,
-// minus sign.
-const DASHES = /[\u2010-\u2015\u2212]/g;
+// Hyphen-minus, hyphen, non-breaking hyphen, figure dash, en dash, em dash,
+// horizontal bar, minus sign: everything the dash step writes as "-".
+// The one definition of a dash, shared with the list parser through isDash.
+// No g flag: .test() on a global regex keeps lastIndex between calls.
+const DASH = /[-\u2010-\u2015\u2212]/;
+const DASHES = new RegExp(DASH.source, "g");
+
+/** True for a single character that normalizeIngredientName turns into "-". */
+export function isDash(char: string): boolean {
+  return char.length === 1 && DASH.test(char);
+}
 
 /**
  * The form in which ingredient names are stored in ingredient_aliases and compared.

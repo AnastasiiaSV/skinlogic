@@ -1,12 +1,20 @@
-import { normalizeIngredientName } from "./normalize";
+import { isDash, normalizeIngredientName } from "./normalize";
 
 // "Ingredients:", "Ingredient :", "Active ingredients:", "Inactive ingredient:".
 // Kept small and without nested quantifiers: the text comes from the user.
 const SECTION_HEADER = /\b(?:(?:in)?active\s+)?ingredients?\s*:/i;
 
-// Comma, semicolon, bullet, middle dot. "/" is never one: "Caprylic/Capric
-// Triglyceride" is a single name.
-const SEPARATORS: ReadonlySet<string> = new Set([",", ";", "\u2022", "\u00B7"]);
+// Comma, semicolon, bullet, middle dot, fullwidth comma and ideographic comma
+// (CJK labels). Only the ASCII comma can be part of a number. "/" is never a
+// separator: "Caprylic/Capric Triglyceride" is a single name.
+const SEPARATORS: ReadonlySet<string> = new Set([
+  ",",
+  ";",
+  "\u2022",
+  "\u00B7",
+  "\uFF0C",
+  "\u3001",
+]);
 
 const OPENER_BY_CLOSER: ReadonlyMap<string, string> = new Map([
   [")", "("],
@@ -88,8 +96,9 @@ function hasBalancedBrackets(text: string): boolean {
 /**
  * A comma inside a number is not a separator: "1,2-Hexanediol",
  * "2-Bromo-2-Nitropropane-1,3-Diol", "Retinol 0,3%". That is a run of digit
- * groups joined by commas with no spaces, followed by "-" or by "%" (spaces
- * allowed before "%"). "CI 77491,77492" has neither, so it is split.
+ * groups joined by commas with no spaces, followed by a dash ("-", or any
+ * other dash that normalization folds into "-", as OCR and copy-paste leave
+ * them) or by "%" (spaces allowed before "%"). "CI 77491,77492" has neither, so it is split.
  *
  * Every comma of one run gets the same answer, so each run is read once and
  * the pass stays linear even on input like "1,1,1,...".
@@ -111,7 +120,7 @@ function findCommasInNumbers(text: string): Set<number> {
       end = skipDigits(text, end + 1);
     }
 
-    if (isFollowedByHyphenOrPercent(text, end)) {
+    if (isFollowedByDashOrPercent(text, end)) {
       for (const comma of runCommas) {
         commas.add(comma);
       }
@@ -122,8 +131,8 @@ function findCommasInNumbers(text: string): Set<number> {
   return commas;
 }
 
-function isFollowedByHyphenOrPercent(text: string, index: number): boolean {
-  if (text.charAt(index) === "-") {
+function isFollowedByDashOrPercent(text: string, index: number): boolean {
+  if (isDash(text.charAt(index))) {
     return true;
   }
 
