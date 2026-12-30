@@ -2,7 +2,7 @@
 
 SkinLogic reads the ingredient list from a photo of a skincare label, explains each ingredient, and checks the user's morning and evening routine for conflicts. The main rule is that a language model only reads images and writes text, while facts and rules live in PostgreSQL and in plain TypeScript. It is one Next.js 16 application (App Router) with no separate backend service.
 
-**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. The schema for the shelf and the routine exists too, but the shelf UI, saving a product and the routine check do not yet. Parsing a pasted ingredient list and matching its names to ingredients exist as functions in `lib/ingredients`, but no UI uses them yet. Label recognition from a photo is designed but not built.
+**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. The schema for the shelf and the routine exists too, but the shelf UI, saving a product and the routine check do not yet. Parsing a pasted ingredient list and matching its names to ingredients exist as functions in `lib/ingredients` and behind two Server Actions for the scan page, but no UI calls them yet. Label recognition from a photo is designed but not built.
 
 ## Data flow
 
@@ -38,6 +38,8 @@ app/               routes and layouts
   (public)/        pages that need no login
   (auth)/          sign-in and sign-up pages, their Server Actions and form
   (app)/           the user's area: shelf, scan, routine (stubs; each page checks the session)
+  (focused)/       the step-by-step scan flow without the tab bar: so far only the Server
+                   Actions that parse and match a typed list (each checks the session)
   api/auth/        Better Auth's route handler
   api/session/     GET { signedIn } for the public header
 components/ui/     shadcn/ui components

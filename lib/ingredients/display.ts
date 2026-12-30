@@ -1,6 +1,6 @@
 import { normalizeIngredientName } from "./normalize";
 
-interface IngredientNames {
+export interface IngredientNames {
   inciName: string;
   commonName: string | null;
 }
@@ -8,6 +8,20 @@ interface IngredientNames {
 /** The name shown in headings and lists: the common name if there is one. */
 export function displayName({ inciName, commonName }: IngredientNames): string {
   return commonName ?? inciName;
+}
+
+/**
+ * True when the label spells out the ingredient's INCI or common name, so
+ * review can show the label alone. "Eau" or "Retinol 0,3%" are matched by
+ * other rules, and review then also says what they were matched to.
+ */
+export function isNamedOnLabel(label: string, names: IngredientNames): boolean {
+  const normalized = normalizeIngredientName(label);
+  return (
+    normalized === normalizeIngredientName(names.inciName) ||
+    (names.commonName !== null &&
+      normalized === normalizeIngredientName(names.commonName))
+  );
 }
 
 /**

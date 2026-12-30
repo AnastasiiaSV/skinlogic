@@ -4,16 +4,28 @@ import { eq, inArray } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import type { IngredientId } from "@/lib/db/ids";
-import { ingredientAliases, ingredients } from "@/lib/db/schema";
+import { activeClasses, ingredientAliases, ingredients } from "@/lib/db/schema";
 
-import { displayName } from "./display";
+import {
+  displayName,
+  type IngredientGroup,
+  ingredientGroup,
+  isNamedOnLabel,
+} from "./display";
 import { findIngredient, getLookupNames } from "./match";
 
 export interface IngredientMatch {
   /** The name as given, unchanged. */
   label: string;
   /** null means "No data": the name is not in our database. */
-  ingredient: { id: IngredientId; slug: string; name: string } | null;
+  ingredient: {
+    id: IngredientId;
+    slug: string;
+    name: string;
+    /** false: the label says something else, so review shows what it was matched to. */
+    isNamedOnLabel: boolean;
+    group: IngredientGroup | null;
+  } | null;
 }
 
 /**
@@ -46,20 +58,34 @@ export async function matchIngredients(
       slug: ingredients.slug,
       inciName: ingredients.inciName,
       commonName: ingredients.commonName,
+      isFragrance: ingredients.isFragrance,
+      isPotentialIrritant: ingredients.isPotentialIrritant,
+      activeClass: { name: activeClasses.name },
     })
     .from(ingredientAliases)
     .innerJoin(ingredients, eq(ingredientAliases.ingredientId, ingredients.id))
+    // DB: LEFT JOIN, because most ingredients have no active class: an inner
+    // join would drop them and turn them into "No data".
+    .leftJoin(activeClasses, eq(ingredients.activeClassId, activeClasses.id))
     .where(inArray(ingredientAliases.alias, [...lookupNames]));
 
-  const byAlias = new Map(
-    rows.map((row) => [
-      row.alias,
-      { id: row.id, slug: row.slug, name: displayName(row) },
-    ]),
-  );
+  const byAlias = new Map(rows.map((row) => [row.alias, row]));
 
-  return labels.map((label) => ({
-    label,
-    ingredient: findIngredient(label, byAlias),
-  }));
+  return labels.map((label) => {
+    const row = findIngredient(label, byAlias);
+    return {
+      label,
+      ingredient:
+        row === null
+          ? null
+          : {
+              id: row.id,
+              slug: row.slug,
+              name: displayName(row),
+              // Depends on the label, not only on the ingredient: computed here.
+              isNamedOnLabel: isNamedOnLabel(label, row),
+              group: ingredientGroup(row),
+            },
+    };
+  });
 }

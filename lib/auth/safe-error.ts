@@ -9,10 +9,11 @@ export interface SafeErrorFields {
 }
 
 /**
- * The parts of an auth error that are safe to log. Not the message: a failed
- * Drizzle query (DrizzleQueryError) puts its parameters there, and for
- * accounts one of them is the password hash. Not the cause either: the pg
- * error's `detail` repeats the offending value, e.g. the email.
+ * The parts of an error that are safe to log. Not the message: a failed
+ * Drizzle query (DrizzleQueryError) puts its parameters there. For accounts
+ * one of them is the password hash; elsewhere they can be text the user
+ * typed, such as an ingredient list. Not the cause either: the pg error's
+ * `detail` repeats the offending value, e.g. the email.
  */
 export function safeErrorFields(error: unknown): SafeErrorFields {
   if (!(error instanceof Error)) {

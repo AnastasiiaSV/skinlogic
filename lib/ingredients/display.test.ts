@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { displayName, ingredientGroup, labelsSeenOnPackaging } from "./display";
+import {
+  displayName,
+  ingredientGroup,
+  isNamedOnLabel,
+  labelsSeenOnPackaging,
+} from "./display";
 
 function aliases(...labels: string[]) {
   return labels.map((label) => ({ label, alias: label.toLowerCase() }));
@@ -17,6 +22,23 @@ describe("displayName", () => {
     expect(displayName({ inciName: "Squalane", commonName: null })).toBe(
       "Squalane",
     );
+  });
+});
+
+describe("isNamedOnLabel", () => {
+  const water = { inciName: "Aqua", commonName: "Water" };
+  const squalane = { inciName: "Squalane", commonName: null };
+  const retinol = { inciName: "Retinol", commonName: null };
+
+  it.each([
+    { label: "AQUA", names: water, expected: true },
+    { label: "Water", names: water, expected: true },
+    { label: "  aqua ", names: water, expected: true },
+    { label: "Eau", names: water, expected: false },
+    { label: "Squalane (Retinol)", names: squalane, expected: false },
+    { label: "Retinol 0,3%", names: retinol, expected: false },
+  ])("$label → $expected", ({ label, names, expected }) => {
+    expect(isNamedOnLabel(label, names)).toBe(expected);
   });
 });
 
