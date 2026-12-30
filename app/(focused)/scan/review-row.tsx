@@ -38,12 +38,15 @@ export function ReviewRow({
       {editor ?? (
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex items-start gap-2">
-            {/* Long names wrap rather than being cut: the whole name is what
-                the user checks against the label. */}
-            <span className="min-w-0 flex-1 text-body font-medium wrap-break-word">
-              {label}
-            </span>
-            <div className="flex shrink-0 items-center gap-1">
+            {/* The badge moves under the name only when it doesn't fit next
+                to it: the name keeps at least 9rem before anything wraps. A
+                breakpoint would also move short badges that do fit. */}
+            <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-2 gap-y-1">
+              {/* Long names wrap rather than being cut: the whole name is
+                  what the user checks against the label. */}
+              <span className="min-w-0 flex-1 basis-36 text-body font-medium wrap-break-word">
+                {label}
+              </span>
               {ingredient === null ? (
                 <NoDataBadge />
               ) : (
@@ -51,20 +54,20 @@ export function ReviewRow({
                   <IngredientGroupBadge group={ingredient.group} />
                 )
               )}
-              {/* The negative margins keep the 44px target without making
-                  every row taller. */}
-              <Button
-                ref={editButtonRef}
-                variant="ghost"
-                size="icon"
-                onClick={onEdit}
-                disabled={editDisabled}
-                aria-label={t("edit", { name: label })}
-                className="-my-2.5 -mr-2"
-              >
-                <Pencil aria-hidden />
-              </Button>
             </div>
+            {/* Outside the wrapping group, so it stays top right. The negative
+                margins keep the 44px target without making every row taller. */}
+            <Button
+              ref={editButtonRef}
+              variant="ghost"
+              size="icon"
+              onClick={onEdit}
+              disabled={editDisabled}
+              aria-label={t("edit", { name: label })}
+              className="-my-2.5 -mr-2 shrink-0"
+            >
+              <Pencil aria-hidden />
+            </Button>
           </div>
           {ingredient === null ? (
             <p className="text-caption text-muted-foreground">

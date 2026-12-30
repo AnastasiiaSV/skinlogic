@@ -59,7 +59,9 @@ export function NameEditor({ onCancel, ...props }: NameEditorProps) {
       action={submit}
       onKeyDown={handleKeyDown}
       noValidate
-      className="flex flex-col gap-2"
+      // In a row the form is a flex item of the <li>: without flex-1 it
+      // shrinks to its content and Remove can't reach the right edge.
+      className="flex min-w-0 flex-1 flex-col gap-2"
     >
       <NameEditorFields
         {...props}
