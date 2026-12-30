@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
+import { MarkSignedIn } from "@/components/mark-signed-in";
+
 import { AppNav } from "./app-nav";
-import { MarkSignedIn } from "./mark-signed-in";
 
 // Each page checks the session itself with requireUser(): a check in this
 // layout wouldn't be enough, because layouts don't re-run on navigation.

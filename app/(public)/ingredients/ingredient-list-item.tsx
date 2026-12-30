@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
+import { IngredientGroupBadge } from "@/components/ingredient-group-badge";
 import type { IngredientListEntry } from "@/lib/ingredients/queries";
-
-import { IngredientGroupBadge } from "./ingredient-group-badge";
 
 /** One row of an ingredient list: the whole row links to the ingredient page. */
 export async function IngredientListItem({

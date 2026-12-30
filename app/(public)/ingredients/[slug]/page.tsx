@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { IngredientGroupBadge } from "@/components/ingredient-group-badge";
 import { Badge } from "@/components/ui/badge";
 import {
   displayName,
@@ -14,7 +15,6 @@ import {
   getIngredientSlugs,
 } from "@/lib/ingredients/queries";
 
-import { IngredientGroupBadge } from "../ingredient-group-badge";
 import { loadIngredient } from "./load-ingredient";
 
 // Next.js: the whole page must be produced by prerendering. The build fails if
