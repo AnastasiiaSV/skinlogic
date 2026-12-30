@@ -46,7 +46,21 @@
       "noDataCount": "{count, plural, one {# has} other {# have}} no data.",
       "listTitle": "Ingredients, label order",
       "matchedTo": "Matched to {name}",
-      "noDataHint": "Not in our database yet. It will be saved, but not checked."
+      "noDataHint": "Not in our database yet. It will be saved, but not checked.",
+      "editAsText": "Edit as text",
+      "edit": "Edit {name}",
+      "add": "Add ingredient",
+      "empty": "The list is empty. Add an ingredient or edit the list as text.",
+      "updated": "{name} updated",
+      "added": "{name} added",
+      "removed": "{name} removed"
+    },
+    "editor": {
+      "label": "Ingredient name",
+      "done": "Done",
+      "checking": "Checking…",
+      "cancel": "Cancel",
+      "remove": "Remove"
     },
     "errors": {
       "listEmpty": "Enter at least one ingredient.",
@@ -56,6 +70,12 @@
       "sessionExpired": "You've been signed out. Your list is still here.",
       "signInLink": "Sign in to continue",
       "unexpected": "Something went wrong. Please try again."
+    },
+    "nameErrors": {
+      "nameEmpty": "Enter a name.",
+      "nameTooLong": "The name is too long. Use at most {max, number} characters.",
+      "duplicate": "This name is already in the list.",
+      "tooManyNames": "The list is full: {max, number} names at most."
     }
   },
   "RoutinePage": {

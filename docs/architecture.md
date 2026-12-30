@@ -2,7 +2,7 @@
 
 SkinLogic reads the ingredient list from a photo of a skincare label, explains each ingredient, and checks the user's morning and evening routine for conflicts. The main rule is that a language model only reads images and writes text, while facts and rules live in PostgreSQL and in plain TypeScript. It is one Next.js 16 application (App Router) with no separate backend service.
 
-**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. The schema for the shelf and the routine exists too, but the shelf UI, saving a product and the routine check do not yet. On `/scan` a user can type or paste an ingredient list and review how each name was matched; editing the reviewed list and saving it as a product do not exist yet. Label recognition from a photo is designed but not built.
+**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. The schema for the shelf and the routine exists too, but the shelf UI, saving a product and the routine check do not yet. On `/scan` a user can type or paste an ingredient list, review how each name was matched, and edit, add or remove names; saving the list as a product does not exist yet. Label recognition from a photo is designed but not built.
 
 ## Data flow
 
@@ -26,7 +26,7 @@ Dashed steps and arrows are planned.
 1. The LLM turns the photo into JSON: the names in label order, each with a proposed INCI name. INCI is the international naming system used on cosmetic labels.
 2. Zod checks the shape of the JSON. A response that does not fit the schema goes no further.
 3. Code normalizes each name and looks it up in `ingredient_aliases`: the exact name, then the name without percentages, then the name outside brackets, then the content of the brackets. The names of a whole list are fetched in one query. A name without a match is shown as "no data"; nothing is guessed. A typed or pasted list goes through the same matching after a parser splits it into names (ADR 0016).
-4. The user reviews the matched list: each name, its group, what it was matched to when the label says something else, and "no data". Correcting the list and saving it are next. The photo will not be stored.
+4. The user reviews the matched list: each name, its group, what it was matched to when the label says something else, and "no data". They can edit a name (matched again on its own, without the parser), add or remove one, or go back to the list as text. Saving it is next. The photo will not be stored.
 
 Ingredient facts come from versioned files in `seed/data`. The seed script validates all of them before its first query and writes them in one transaction, so it can be run repeatedly.
 
@@ -40,7 +40,7 @@ app/               routes and layouts
   (auth)/          sign-in and sign-up pages, their Server Actions and form
   (app)/           the user's area with the tab bar: shelf, routine (stubs; each page
                    checks the session)
-  (focused)/       flows without the tab bar: scan (type a list, review the matches),
+  (focused)/       flows without the tab bar: scan (type a list, review and edit the matches),
                    its Server Actions; the page and each action check the session
   api/auth/        Better Auth's route handler
   api/session/     GET { signedIn } for the public header

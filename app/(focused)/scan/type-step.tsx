@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type Ref, useId } from "react";
 import { useFormStatus } from "react-dom";
@@ -6,12 +5,12 @@ import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { authPageHref } from "@/lib/auth/next-path";
 
+import { RequestAlert } from "./request-alert";
 import {
-  isInputError,
+  isRequestError,
   type ScanErrorCode,
-  useScanErrorText,
+  useListErrorText,
 } from "./scan-error-text";
 
 /** The name the text travels under in the form's FormData. */
@@ -48,7 +47,7 @@ function TypeStepFields({
   fieldRef,
 }: TypeStepProps) {
   const t = useTranslations("ScanPage");
-  const errorText = useScanErrorText();
+  const errorText = useListErrorText();
   const { pending } = useFormStatus();
 
   // Hidden pages stay in the DOM (see ScanFlow), so ids come from useId:
@@ -58,7 +57,7 @@ function TypeStepFields({
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
 
-  const inputError = error !== null && isInputError(error);
+  const inputError = error !== null && !isRequestError(error) ? error : null;
   const describedBy = inputError ? `${hintId} ${errorId}` : hintId;
 
   return (
@@ -88,30 +87,11 @@ function TypeStepFields({
         />
         {inputError && (
           <p id={errorId} className="text-caption text-destructive">
-            {errorText(error)}
+            {errorText(inputError)}
           </p>
         )}
-        {/* Not about the text, so the field isn't marked invalid. While the
-            request runs, a non-breaking space replaces the old message: the
-            text coming back is a change in the live region, so the same
-            error is announced again (as in CredentialsForm). */}
-        {error !== null && !inputError && (
-          <div role="alert" className="flex flex-col gap-1 text-body">
-            <p className="text-destructive">
-              {pending ? "\u00a0" : errorText(error)}
-            </p>
-            {error === "sessionExpired" && !pending && (
-              <Link
-                href={authPageHref("/sign-in", "/scan")}
-                // After sign-in the user comes back here; the old message
-                // must not be waiting for them.
-                onNavigate={onSignIn}
-                className="inline-flex min-h-11 items-center self-start text-primary underline underline-offset-4"
-              >
-                {t("errors.signInLink")}
-              </Link>
-            )}
-          </div>
+        {error !== null && isRequestError(error) && (
+          <RequestAlert error={error} pending={pending} onSignIn={onSignIn} />
         )}
       </div>
 
