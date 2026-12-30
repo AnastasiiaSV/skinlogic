@@ -2,7 +2,7 @@
 
 SkinLogic reads the ingredient list from a photo of a skincare label, explains each ingredient, and checks the user's morning and evening routine for conflicts. The main rule is that a language model only reads images and writes text, while facts and rules live in PostgreSQL and in plain TypeScript. It is one Next.js 16 application (App Router) with no separate backend service.
 
-**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. The schema for the shelf and the routine exists too, but the shelf UI, saving a product and the routine check do not yet. Parsing a pasted ingredient list and matching its names to ingredients exist as functions in `lib/ingredients` and behind two Server Actions for the scan page, but no UI calls them yet. Label recognition from a photo is designed but not built.
+**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. The schema for the shelf and the routine exists too, but the shelf UI, saving a product and the routine check do not yet. On `/scan` a user can type or paste an ingredient list and review how each name was matched; editing the reviewed list and saving it as a product do not exist yet. Label recognition from a photo is designed but not built.
 
 ## Data flow
 
@@ -10,9 +10,10 @@ SkinLogic reads the ingredient list from a photo of a skincare label, explains e
 flowchart LR
   photo[Label photo] --> llm[LLM]
   llm -->|JSON| zod[Zod validation]
+  typed[Typed list] --> parse[List parsing in code] --> match
   zod --> match[Name matching in code]
   match --> review[User review]
-  review --> db[(PostgreSQL)]
+  review -.-> db[(PostgreSQL)]
   files[Seed files] --> seedZod[Zod validation] --> db
   db -->|ingredient_aliases| match
 
@@ -20,12 +21,12 @@ flowchart LR
   class photo,llm,zod,review planned
 ```
 
-Dashed steps are planned.
+Dashed steps and arrows are planned.
 
 1. The LLM turns the photo into JSON: the names in label order, each with a proposed INCI name. INCI is the international naming system used on cosmetic labels.
 2. Zod checks the shape of the JSON. A response that does not fit the schema goes no further.
-3. Code normalizes each name and looks it up in `ingredient_aliases`: the exact name, then the name without percentages, then the name outside brackets, then the content of the brackets. The names of a whole list are fetched in one query. A name without a match is shown as "no data"; nothing is guessed. Matching, and the parser that splits a pasted list into names, exist but are not connected to the UI yet (ADR 0016).
-4. The user corrects the list before it is saved. The photo is not stored.
+3. Code normalizes each name and looks it up in `ingredient_aliases`: the exact name, then the name without percentages, then the name outside brackets, then the content of the brackets. The names of a whole list are fetched in one query. A name without a match is shown as "no data"; nothing is guessed. A typed or pasted list goes through the same matching after a parser splits it into names (ADR 0016).
+4. The user reviews the matched list: each name, its group, what it was matched to when the label says something else, and "no data". Correcting the list and saving it are next. The photo will not be stored.
 
 Ingredient facts come from versioned files in `seed/data`. The seed script validates all of them before its first query and writes them in one transaction, so it can be run repeatedly.
 
@@ -37,12 +38,14 @@ Code is grouped by domain, not by technical layer. Unit tests sit next to the co
 app/               routes and layouts
   (public)/        pages that need no login
   (auth)/          sign-in and sign-up pages, their Server Actions and form
-  (app)/           the user's area: shelf, scan, routine (stubs; each page checks the session)
-  (focused)/       the step-by-step scan flow without the tab bar: so far only the Server
-                   Actions that parse and match a typed list (each checks the session)
+  (app)/           the user's area with the tab bar: shelf, routine (stubs; each page
+                   checks the session)
+  (focused)/       flows without the tab bar: scan (type a list, review the matches),
+                   its Server Actions; the page and each action check the session
   api/auth/        Better Auth's route handler
   api/session/     GET { signedIn } for the public header
-components/ui/     shadcn/ui components
+components/        components shared by route groups (ingredient badges, session marker)
+  ui/              shadcn/ui components
 lib/
   auth/            Better Auth instance and session helpers (server-only); credential schemas,
                    the `next` parameter (imported by proxy.ts) and the client-side session hint

@@ -48,9 +48,9 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  // i18n: no NextIntlClientProvider yet: no Client Component calls t(). Once
-  // one does, add it here with only the namespaces it needs, because by default
-  // the provider serializes every message into the client payload.
+  // i18n: no NextIntlClientProvider here. It goes into the layout of the route
+  // group whose Client Components call t() (so far (focused)), with only the
+  // namespaces they use: here it would add messages to every public page.
   const locale = await getLocale();
 
   return (

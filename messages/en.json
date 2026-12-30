@@ -29,7 +29,34 @@
     "failed": "Couldn't sign out. Please try again."
   },
   "ScanPage": {
-    "title": "Scan"
+    "title": "Scan",
+    "progress": "Step {current, number} of {total, number}",
+    "back": "Back to the list",
+    "cancel": "Cancel",
+    "type": {
+      "title": "Type the list",
+      "label": "Ingredients",
+      "hint": "Paste or type the ingredient list from the label. Separate names with commas, or put each on its own line.",
+      "submit": "Review ingredients",
+      "submitting": "Checking the list…"
+    },
+    "review": {
+      "title": "Review ingredients",
+      "found": "{count, plural, one {# ingredient} other {# ingredients}} found.",
+      "noDataCount": "{count, plural, one {# has} other {# have}} no data.",
+      "listTitle": "Ingredients, label order",
+      "matchedTo": "Matched to {name}",
+      "noDataHint": "Not in our database yet. It will be saved, but not checked."
+    },
+    "errors": {
+      "listEmpty": "Enter at least one ingredient.",
+      "listTooLong": "The list is too long. Use at most {max, number} characters.",
+      "tooManyNames": "The list has too many names. Use at most {max, number}.",
+      "nameTooLong": "One of the names is longer than {max, number} characters. Check that names are separated by commas.",
+      "sessionExpired": "You've been signed out. Your list is still here.",
+      "signInLink": "Sign in to continue",
+      "unexpected": "Something went wrong. Please try again."
+    }
   },
   "RoutinePage": {
     "title": "Routine"
@@ -83,6 +110,9 @@
   "IngredientGroup": {
     "fragrance": "Fragrance",
     "potentialIrritant": "Potential irritant"
+  },
+  "NoData": {
+    "label": "No data"
   },
   "IngredientFunctions": {
     "solvent": "Solvent",

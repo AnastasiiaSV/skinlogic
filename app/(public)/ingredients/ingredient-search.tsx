@@ -21,8 +21,8 @@ const SEARCH_PATH = "/ingredients";
 const DEBOUNCE_MS = 300;
 
 // i18n: the texts are translated on the server and passed in as props, like
-// NavLink's labels. NextIntlClientProvider is deliberately not set up for three
-// strings; it comes with the scan form, which needs many more.
+// NavLink's labels. NextIntlClientProvider lives only in the (focused) layout,
+// for the scan flow; the public pages don't carry it for three strings.
 export interface IngredientSearchLabels {
   label: string;
   placeholder: string;
