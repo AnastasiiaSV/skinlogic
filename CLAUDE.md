@@ -64,7 +64,8 @@ Before saying a task is done: run `pnpm typecheck`, `pnpm lint` and the relevant
 app/
   (public)/            # landing, ingredient encyclopedia (no login)
   (auth)/              # sign-in, sign-up
-  (app)/               # scan, shelf, routine — protected after auth (not yet)
+  (app)/               # shelf, routine — app navigation, every page checks the session
+  (focused)/           # scan — step-by-step flow without the tab bar, same session checks
   api/                 # route handlers (streaming, webhooks, /api/session)
 proxy.ts               # Next 16 name for middleware
 lib/
@@ -82,6 +83,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 - Server Components by default. Add `'use client'` only for interactivity (photo upload, ingredient editing, routine drag-n-drop) or browser-only state such as the current path, and keep client islands small. Only serializable props cross the boundary.
 - Data fetching: `async` Server Components, no `useEffect` fetching.
 - Mutations: Server Actions + Zod + `useActionState`. Route handlers only for streaming and external callers, plus one exception: `GET /api/session` returns `{ signedIn }` for the public header's client island (ADR 0014).
+- Exception: `matchList` and `matchName` (scan) are Server Actions that read. Their input is too large for a URL, and the result is per user and never cached. The client calls them directly, without `useActionState`. Don't use Server Actions for other reads.
 - `middleware` is called `proxy` in Next 16 (`proxy.ts`). Proxy is a UX redirect, **not** the security boundary.
 - `params` and `searchParams` are Promises — `await` them.
 - Caching via Cache Components (`'use cache'`, `cacheTag`, `cacheLife`); invalidate with tags after mutations. Check the current Next 16 docs for exact `revalidateTag` / `updateTag` semantics before using them, and explain the choice.
@@ -118,7 +120,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 - Show the short disclaimer "Information only, not medical advice." under findings, in scan review and in the public footer. No modals or checkboxes before each check.
 
 **Layout**
-- Route groups `(public)` and `(app)` share the single root layout. Don't add another root layout: it forces full page reloads between groups.
+- All route groups (`(public)`, `(auth)`, `(app)`, `(focused)`) share the single root layout. Don't add another root layout: it forces full page reloads between groups.
 - Mobile first. From `md`: top nav instead of the bottom tab bar, dialog instead of bottom sheet.
 - Touch targets at least 44px. Inputs use a 16px font.
 - Buttons: on phones use `default` / `lg` (44px). Use `xs` / `sm` (and `icon-xs` / `icon-sm`) only from `md` up, or where the hit area is expanded to at least 44px.
@@ -137,9 +139,10 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 - Functions that call the LLM accept a `locale` parameter (always `'en'` for now).
 - Data from the DB (descriptions, usage notes) stays in English columns for MVP;
   logic relies on `slug`/`id`, never on display text.
-- NextIntlClientProvider is not set up yet. When the first Client Component
-  needs t(), add the provider in the root layout and pass only the
-  namespaces that client components use — never all messages.
+- NextIntlClientProvider lives in the layout of the route group whose client
+  components call t() (first: `(focused)`), not in the root layout: there its
+  messages would be added to the payload of every public page. Pass only the
+  namespaces those components use — never all messages.
 - ICU arguments are type-checked: next-intl's createMessagesDeclaration
   writes messages/en.d.json.ts (git-ignored) on next dev/build/typegen,
   and TypeScript uses it instead of the inferred JSON type.
