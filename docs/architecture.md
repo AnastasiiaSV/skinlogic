@@ -18,7 +18,7 @@ flowchart LR
   db -->|ingredient_aliases| match
 
   classDef planned stroke-dasharray: 5 5
-  class photo,llm,zod,review planned
+  class photo,llm,zod planned
 ```
 
 Dashed steps and arrows are planned.
@@ -26,7 +26,7 @@ Dashed steps and arrows are planned.
 1. The LLM turns the photo into JSON: the names in label order, each with a proposed INCI name. INCI is the international naming system used on cosmetic labels.
 2. Zod checks the shape of the JSON. A response that does not fit the schema goes no further.
 3. Code normalizes each name and looks it up in `ingredient_aliases`: the exact name, then the name without percentages, then the name outside brackets, then the content of the brackets. The names of a whole list are fetched in one query. A name without a match is shown as "no data"; nothing is guessed. A typed or pasted list goes through the same matching after a parser splits it into names (ADR 0016).
-4. The user reviews the matched list: each name, its group, what it was matched to when the label says something else, and "no data". They can edit a name (matched again on its own, without the parser), add or remove one, or go back to the list as text. Saving it is next. The photo will not be stored.
+4. The user reviews the matched list: each name, its group, what it was matched to when the label says something else, and "no data" (ADR 0017). They can edit a name (matched again on its own, without the parser), add or remove one, or go back to the list as text. Saving it is next. The photo will not be stored.
 
 Ingredient facts come from versioned files in `seed/data`. The seed script validates all of them before its first query and writes them in one transaction, so it can be run repeatedly.
 
@@ -69,13 +69,14 @@ proxy.ts           redirects to /sign-in from (app) pages when there is no sessi
 
 ## Sessions and protected pages
 
-See ADR 0013 and ADR 0014.
+See ADR 0013, ADR 0014 and ADR 0017.
 
 1. **proxy.ts** runs before a `GET` or `HEAD` to `/shelf`, `/scan` or `/routine`. Without a session cookie it answers `307` to `/sign-in?next=<path>`. It only checks that the cookie exists, so it is a shortcut, not the access check.
 2. **`requireUser(next)`** on each page reads the session from the database and redirects to `/sign-in?next=<path>` without one. It runs inside `<Suspense>`, so the rest of the page stays prerendered. Every Server Action checks the session itself.
 3. **Sign-in and sign-up** carry `next` in a hidden field and redirect there after success. Only paths under the three app pages are accepted; anything else falls back to `/shelf`. A signed-in user who opens either page is sent to `next`.
 4. **Sign-out** is a Server Action that deletes the session row and the cookie. The client then loads `/` from scratch, so no signed-in page stays in the DOM or the router cache.
-5. **The public header** stays prerendered. A small client component asks `GET /api/session` after hydration and shows the app navigation to signed-in users. The answer only picks the navigation; it grants nothing.
+5. **The scan actions** (`matchList`, `matchName`) return the code `sessionExpired` instead of redirecting, so what the user typed stays on the page; a link signs them in and brings them back to `/scan` (ADR 0017).
+6. **The public header** stays prerendered. A small client component asks `GET /api/session` after hydration and shows the app navigation to signed-in users. The answer only picks the navigation; it grants nothing.
 
 ## Data model
 
@@ -207,3 +208,4 @@ erDiagram
 - [0014: Protected pages, sign-out and navigation in the public header](adr/0014-protected-pages-sign-out-public-nav.md)
 - [0015: Shelf and routine schema](adr/0015-shelf-and-routine-schema.md)
 - [0016: Parsing and matching label ingredients](adr/0016-parsing-and-matching-label-ingredients.md)
+- [0017: Adding a product from a typed list, with a client-side draft](adr/0017-typed-list-and-client-side-draft.md)
