@@ -41,5 +41,5 @@ Status: Accepted · Date: 2026-12-31
 - Every visit to the shelf or a product page runs its query.
 - A product page that is not found answers 200, not 404.
 - On `/shelf/[id]` the active tab appears with the streamed content, not in the static shell.
-- `Button` sets `aria-disabled:pointer-events-none`, so a click on a `focusableWhenDisabled` button falls through to whatever is behind it. The delete button overrides this; the save button on `/scan` does not yet.
+- `Button` sets `aria-disabled:pointer-events-none`, so a click on a `focusableWhenDisabled` button falls through to whatever is behind it. The delete button and the save button on `/scan` override this.
 - Revisit the caching decision if measurements show the shelf query is slow.

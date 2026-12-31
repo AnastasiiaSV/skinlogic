@@ -211,14 +211,17 @@ export function ReviewStep({
           {/* Outside the form, which holds only the two fields: form={formId}
               submits it. focusableWhenDisabled: Base UI marks the button
               aria-disabled and ignores clicks, but keeps it focusable. A
-              native disabled would drop the focus to <body> mid-save. */}
+              native disabled would drop the focus to <body> mid-save.
+              pointer-events-auto undoes the Button default for aria-disabled:
+              otherwise a second click falls through the button, and focus
+              leaves it. */}
           <Button
             type="submit"
             form={formId}
             size="lg"
             disabled={saving}
             focusableWhenDisabled
-            className="w-full"
+            className="w-full aria-disabled:pointer-events-auto"
           >
             {saving ? t("save.saving") : t("save.submit")}
           </Button>
