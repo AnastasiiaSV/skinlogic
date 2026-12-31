@@ -24,7 +24,9 @@
     "title": "Shelf",
     "signedInAs": "Signed in as {email}",
     "empty": "Your shelf is empty.",
-    "addProduct": "Add a product"
+    "addProduct": "Add a product",
+    "cardSummary": "{count, plural, one {# ingredient} other {# ingredients}}",
+    "cardSummaryWithNoData": "{count, plural, one {# ingredient} other {# ingredients}} · {noDataCount, number} with no data"
   },
   "ProductPage": {
     "fallbackTitle": "Product",

@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { getSession, requireUser } from "@/lib/auth/session";
 import { groupComposition } from "@/lib/products/composition-groups";
+import { summarizeComposition } from "@/lib/products/composition-summary";
 import { parseProductId } from "@/lib/products/product-id";
 import { getProduct } from "@/lib/products/queries";
 
@@ -91,9 +92,10 @@ async function ProductDetails({ params }: { params: Params }) {
     getTranslations("Shell"),
   ]);
   const groups = groupComposition(product.ingredients);
-  const noDataCount = product.ingredients.filter(
-    (item) => item.ingredient === null,
-  ).length;
+  // The same summary as the shelf card, so both show the same counts.
+  const { ingredientCount, noDataCount } = summarizeComposition(
+    product.ingredients,
+  );
 
   return (
     <article className="flex flex-col gap-8">
@@ -105,7 +107,7 @@ async function ProductDetails({ params }: { params: Params }) {
           </p>
         )}
         <p className="pt-2 text-body">
-          {t("ingredientCount", { count: product.ingredients.length })}
+          {t("ingredientCount", { count: ingredientCount })}
           {noDataCount > 0 && <> {t("noDataCount", { count: noDataCount })}</>}
         </p>
       </header>
