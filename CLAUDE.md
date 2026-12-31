@@ -89,6 +89,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 - `middleware` is called `proxy` in Next 16 (`proxy.ts`). Proxy is a UX redirect, **not** the security boundary.
 - `params` and `searchParams` are Promises — `await` them.
 - Caching via Cache Components (`'use cache'`, `cacheTag`, `cacheLife`); invalidate with tags after mutations. Check the current Next 16 docs for exact `revalidateTag` / `updateTag` semantics before using them, and explain the choice.
+- Per-user data (shelf, routine, session) is never cached on the server: no `'use cache'`, no `'use cache: private'`. After a mutation call `refresh()`, not `updateTag()` (ADR 0019).
 - Encyclopedia pages: `generateStaticParams`, `generateMetadata`, `opengraph-image`.
 - Use `loading.tsx`, `error.tsx`, `not-found.tsx`, `<Suspense>` deliberately; don't wrap everything.
 - Use `next/image` and `next/font`.
@@ -119,7 +120,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 - Green (`primary`) belongs to the brand and the "No conflicts found" state; it never marks a severity. `destructive` is for delete actions and form validation errors only.
 - Ingredient rows the AI was unsure about use `needs-check` tokens (light background, wavy underline), never severity colors.
 - Always label text written by AI (e.g. "Explanation · written by AI"). If it fails to load, findings computed by code stay visible.
-- Show the short disclaimer "Information only, not medical advice." under findings, in scan review and in the public footer. No modals or checkboxes before each check.
+- Show the short disclaimer "Information only, not medical advice." under findings, in scan review, on the product page and in the public footer. No modals or checkboxes before each check.
 
 **Layout**
 - All route groups (`(public)`, `(auth)`, `(app)`, `(focused)`) share the single root layout. Don't add another root layout: it forces full page reloads between groups.
