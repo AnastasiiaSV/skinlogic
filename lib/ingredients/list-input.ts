@@ -33,6 +33,14 @@ function removeNullCharacters(value: string): string {
   return value.replaceAll("\u0000", "");
 }
 
+/**
+ * Text typed into one field (a name, a product name, a brand) with U+0000
+ * removed, the edges trimmed and inner whitespace collapsed to single spaces.
+ */
+export function tidyText(value: string): string {
+  return removeNullCharacters(value).trim().replace(/\s+/g, " ");
+}
+
 // Every Zod message is an error code, so the first issue is the answer. A
 // value that isn't a string (null, a number, an object) counts as empty.
 const listError = (code: ListErrorCode) => ({ error: code });
@@ -50,9 +58,7 @@ const listSchema = z
 // with a fullwidth hyphen (U+FF0D), which the parser cuts into two names.
 const nameSchema = z
   .string(nameError("nameEmpty"))
-  .overwrite(removeNullCharacters)
-  .trim()
-  .overwrite((value) => value.replace(/\s+/g, " "))
+  .overwrite(tidyText)
   // "*" is not empty, but nothing is left of it to match.
   .refine(
     (value) => normalizeIngredientName(value) !== "",

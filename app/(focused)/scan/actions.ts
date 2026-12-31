@@ -1,11 +1,14 @@
 "use server";
 
-// Next.js: Server Actions are meant for mutations, and these two only read.
-// They are actions anyway because the input is a whole ingredient list, too
-// large for a URL; the caller must be signed in; and the result is per user
-// and never cached, so a GET route would gain nothing from HTTP caching.
+// Next.js: Server Actions are meant for mutations. saveProduct is one;
+// matchList and matchName only read. They are actions anyway because the
+// input is a whole ingredient list, too large for a URL; the caller must be
+// signed in; and the result is per user and never cached, so a GET route
+// would gain nothing from HTTP caching.
 // The cost: the client runs Server Actions one at a time, not in parallel,
 // which is fine for one list and one edited row at a time.
+
+import { refresh } from "next/cache";
 
 import { getSession } from "@/lib/auth/session";
 import { safeErrorFields } from "@/lib/auth/safe-error";
@@ -19,6 +22,11 @@ import {
   type IngredientMatch,
   matchIngredients,
 } from "@/lib/ingredients/match-query";
+import {
+  type ProductErrorCode,
+  parseProductInput,
+} from "@/lib/products/product-input";
+import { createProduct } from "@/lib/products/save";
 
 export type MatchListResult =
   | { ok: true; items: IngredientMatch[] }
@@ -28,7 +36,11 @@ export type MatchNameResult =
   | { ok: true; item: IngredientMatch }
   | { ok: false; error: NameErrorCode | "sessionExpired" | "unexpected" };
 
-// Both actions take `unknown`: an action is a public endpoint, and its
+export type SaveProductResult =
+  | { ok: true }
+  | { ok: false; error: ProductErrorCode | "sessionExpired" | "unexpected" };
+
+// Every action takes `unknown`: an action is a public endpoint, and its
 // TypeScript signature says nothing about what a client actually sends.
 //
 // The session is checked with getSession(), not requireUser(): a redirect to
@@ -82,4 +94,42 @@ export async function matchName(name: unknown): Promise<MatchNameResult> {
     console.error("Matching a name failed", safeErrorFields(error));
     return { ok: false, error: "unexpected" };
   }
+}
+
+/**
+ * Saves the reviewed product to the signed-in user's shelf. Returns a result
+ * instead of redirecting: the client resets the draft before it navigates.
+ */
+export async function saveProduct(input: unknown): Promise<SaveProductResult> {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return { ok: false, error: "sessionExpired" };
+    }
+
+    // Only name, brand and labels are read. The owner comes from the session,
+    // and the ingredient links and hash are worked out on the server, so ids
+    // or a hash in the input can't attach the product to someone else or link
+    // a name to an ingredient the server didn't match.
+    const parsed = parseProductInput(input);
+    if (!parsed.ok) {
+      return parsed;
+    }
+
+    await createProduct(session.user.id, parsed.product);
+  } catch (error) {
+    // The product name and the names on the label stay out of the log.
+    console.error("Saving a product failed", safeErrorFields(error));
+    return { ok: false, error: "unexpected" };
+  }
+
+  // Next.js: outside the try, because the product is committed by now: an
+  // error here must not be reported as a failed save, or the user would save
+  // it again. refresh() re-renders the current route and drops the pages the
+  // client router keeps for back and forward, so a shelf visited earlier is
+  // fetched again instead of showing the list without this product. Not
+  // updateTag(): no shelf data is cached on the server, there is no tag to
+  // invalidate.
+  refresh();
+  return { ok: true };
 }

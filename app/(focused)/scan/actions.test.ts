@@ -1,19 +1,24 @@
+import { refresh } from "next/cache";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getSession } from "@/lib/auth/session";
-import type { IngredientId, UserId } from "@/lib/db/ids";
+import type { IngredientId, ProductId, UserId } from "@/lib/db/ids";
 import { MAX_LIST_LENGTH, MAX_NAME_LENGTH } from "@/lib/ingredients/limits";
 import {
   type IngredientMatch,
   matchIngredients,
 } from "@/lib/ingredients/match-query";
+import { createProduct } from "@/lib/products/save";
 
-import { matchList, matchName } from "./actions";
+import { matchList, matchName, saveProduct } from "./actions";
 
-// Factories, so neither real module is loaded: both import server-only, and
-// match-query opens the database. vi.mock is hoisted above the imports.
+// Factories, so no real module is loaded: they import server-only, and
+// match-query and save open the database. vi.mock is hoisted above the imports.
 vi.mock("@/lib/auth/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/ingredients/match-query", () => ({ matchIngredients: vi.fn() }));
+vi.mock("@/lib/products/save", () => ({ createProduct: vi.fn() }));
+// refresh() works only inside a real Server Action request.
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 const session = { user: { id: "user-1" as UserId, email: "a@example.com" } };
 
@@ -37,6 +42,7 @@ beforeEach(() => {
   vi.mocked(matchIngredients).mockImplementation(async (labels) =>
     labels.map(noData),
   );
+  vi.mocked(createProduct).mockResolvedValue("product-1" as ProductId);
 });
 
 afterEach(() => {
@@ -143,5 +149,72 @@ describe("matchName", () => {
       ok: true,
       item: retinol,
     });
+  });
+});
+
+describe("saveProduct", () => {
+  const product = {
+    name: "Secret Night Serum",
+    brand: "Acme",
+    labels: ["Aqua", "Retinol 0,3%"],
+  };
+
+  it("saves nothing without a session", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+
+    expect(await saveProduct(product)).toEqual({
+      ok: false,
+      error: "sessionExpired",
+    });
+    expect(createProduct).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("saves for the session's user and ignores ids and a hash in the input", async () => {
+    const result = await saveProduct({
+      ...product,
+      userId: "user-2",
+      ingredientsHash: "a".repeat(64),
+      ingredientIds: [7, 8],
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(createProduct).toHaveBeenCalledExactlyOnceWith("user-1", product);
+  });
+
+  it.each([
+    { value: { ...product, name: " " }, error: "productNameEmpty" },
+    { value: { ...product, labels: [] }, error: "listEmpty" },
+    { value: { ...product, labels: ["Aqua", "aqua"] }, error: "listInvalid" },
+    { value: "Secret Night Serum", error: "productNameEmpty" },
+  ])("returns $error without saving", async ({ value, error }) => {
+    expect(await saveProduct(value)).toEqual({ ok: false, error });
+    expect(createProduct).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed save as unexpected without logging what the user typed", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Like a DrizzleQueryError, whose message repeats the query parameters.
+    vi.mocked(createProduct).mockRejectedValue(
+      new Error("Failed query: params: Secret Night Serum, Acme, Retinol 0,3%"),
+    );
+
+    expect(await saveProduct(product)).toEqual({
+      ok: false,
+      error: "unexpected",
+    });
+    expect(log).toHaveBeenCalledOnce();
+    const logged = JSON.stringify(log.mock.calls).toLowerCase();
+    expect(logged).not.toContain("secret");
+    expect(logged).not.toContain("retinol");
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the route once the product is saved", async () => {
+    expect(await saveProduct(product)).toEqual({ ok: true });
+
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(vi.mocked(refresh)).toHaveBeenCalledAfter(vi.mocked(createProduct));
   });
 });

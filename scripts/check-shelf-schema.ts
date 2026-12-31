@@ -16,7 +16,7 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DatabaseError, type PoolClient } from "pg";
 
 import { db } from "@/lib/db";
-import type { UserId } from "@/lib/db/ids";
+import type { IngredientId, UserId } from "@/lib/db/ids";
 import * as schema from "@/lib/db/schema";
 import {
   ingredients,
@@ -26,6 +26,8 @@ import {
   users,
 } from "@/lib/db/schema";
 import { env } from "@/lib/env";
+// Renamed: this script already has an insertProduct helper for bare products.
+import { insertProduct as insertProductWithIngredients } from "@/lib/products/save";
 import type { TimeOfDay } from "@/lib/routine/time-of-day";
 
 import { assertLocalDatabaseUrl } from "./local-database";
@@ -554,6 +556,68 @@ async function runScenarios(
       );
       return `A: ${aProducts} products, ${aIngredients} ingredients, ${aSteps} steps; B1: ${b1Products} product, ${b1Ingredients} ingredient`;
     },
+  );
+
+  // The save query of lib/products/save.ts. Called directly, never through
+  // createProduct: its db.transaction() would send a real COMMIT on this
+  // connection and make everything above permanent. User B is never deleted,
+  // and B1 is looked up by id, so these products change no result above.
+  await expectSuccess(
+    "22. save a composition in one INSERT",
+    'positions 1,2,3; Aqua→water | Parfum "Rose, Oud"→null | Glycerin→glycerin',
+    async () => {
+      const productId = await insertProductWithIngredients(conn, {
+        userId: userB.id,
+        name: `${PREFIX}B3`,
+        brand: null,
+        ingredientsHash: VALID_HASH,
+        // A comma and quotes: the labels travel as one Postgres array literal,
+        // so they must survive its escaping.
+        ingredients: [
+          { label: "Aqua", ingredientId: water.id },
+          { label: 'Parfum "Rose, Oud"', ingredientId: null },
+          { label: "Glycerin", ingredientId: glycerin.id },
+        ],
+      });
+      const rows = await conn
+        .select({
+          position: productIngredients.position,
+          label: productIngredients.label,
+          ingredientId: productIngredients.ingredientId,
+        })
+        .from(productIngredients)
+        .where(eq(productIngredients.productId, productId))
+        .orderBy(asc(productIngredients.position));
+      const ingredientName = (id: IngredientId | null) =>
+        id === null
+          ? "null"
+          : id === water.id
+            ? "water"
+            : id === glycerin.id
+              ? "glycerin"
+              : `id ${id}`;
+      const positions = rows.map((row) => row.position).join(",");
+      const composition = rows
+        .map((row) => `${row.label}→${ingredientName(row.ingredientId)}`)
+        .join(" | ");
+      return `positions ${positions}; ${composition}`;
+    },
+  );
+  await expectViolation(
+    "23. save with an ingredient id that doesn't exist",
+    FOREIGN_KEY_VIOLATION,
+    "product_ingredients_ingredient_id_ingredients_id_fk",
+    () =>
+      insertProductWithIngredients(conn, {
+        userId: userB.id,
+        name: `${PREFIX}B4`,
+        brand: null,
+        ingredientsHash: VALID_HASH,
+        // The largest integer: identity ids never get there.
+        ingredients: [
+          { label: "Aqua", ingredientId: 2_147_483_647 as IngredientId },
+        ],
+      }),
   );
 
   return results;
