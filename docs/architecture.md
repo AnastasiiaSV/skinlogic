@@ -2,7 +2,7 @@
 
 SkinLogic reads the ingredient list from a photo of a skincare label, explains each ingredient, and checks the user's morning and evening routine for conflicts. The main rule is that a language model only reads images and writes text, while facts and rules live in PostgreSQL and in plain TypeScript. It is one Next.js 16 application (App Router) with no separate backend service.
 
-**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. The schema for the shelf and the routine exists too, but the shelf UI, saving a product and the routine check do not yet. On `/scan` a user can type or paste an ingredient list, review how each name was matched, and edit, add or remove names; saving the list as a product does not exist yet. Label recognition from a photo is designed but not built.
+**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. On `/scan` a user can type or paste an ingredient list, review how each name was matched, edit, add or remove names, and save the result as a product with a name and an optional brand. `/shelf` lists the user's products, newest first. The product page, deleting products, the routine and its conflict check do not exist yet. Label recognition from a photo is designed but not built.
 
 ## Data flow
 
@@ -13,7 +13,7 @@ flowchart LR
   typed[Typed list] --> parse[List parsing in code] --> match
   zod --> match[Name matching in code]
   match --> review[User review]
-  review -.-> db[(PostgreSQL)]
+  review -->|saveProduct| db[(PostgreSQL)]
   files[Seed files] --> seedZod[Zod validation] --> db
   db -->|ingredient_aliases| match
 
@@ -21,12 +21,12 @@ flowchart LR
   class photo,llm,zod planned
 ```
 
-Dashed steps and arrows are planned.
+Dashed steps are planned.
 
 1. The LLM turns the photo into JSON: the names in label order, each with a proposed INCI name. INCI is the international naming system used on cosmetic labels.
 2. Zod checks the shape of the JSON. A response that does not fit the schema goes no further.
 3. Code normalizes each name and looks it up in `ingredient_aliases`: the exact name, then the name without percentages, then the name outside brackets, then the content of the brackets. The names of a whole list are fetched in one query. A name without a match is shown as "no data"; nothing is guessed. A typed or pasted list goes through the same matching after a parser splits it into names (ADR 0016).
-4. The user reviews the matched list: each name, its group, what it was matched to when the label says something else, and "no data" (ADR 0017). They can edit a name (matched again on its own, without the parser), add or remove one, or go back to the list as text. Saving it is next. The photo will not be stored.
+4. The user reviews the matched list: each name, its group, what it was matched to when the label says something else, and "no data" (ADR 0017). They can edit a name (matched again on its own, without the parser), add or remove one, or go back to the list as text. Then they give the product a name and an optional brand and save it (ADR 0018). The client sends only the name, the brand and the ingredient names. The server matches the names again, computes the composition hash, and writes the product and its ingredients in one transaction, numbered in label order. The client then resets the draft and opens `/shelf`. The photo will not be stored.
 
 Ingredient facts come from versioned files in `seed/data`. The seed script validates all of them before its first query and writes them in one transaction, so it can be run repeatedly.
 
@@ -38,10 +38,11 @@ Code is grouped by domain, not by technical layer. Unit tests sit next to the co
 app/               routes and layouts
   (public)/        pages that need no login
   (auth)/          sign-in and sign-up pages, their Server Actions and form
-  (app)/           the user's area with the tab bar: shelf, routine (stubs; each page
-                   checks the session)
-  (focused)/       flows without the tab bar: scan (type a list, review and edit the matches),
-                   its Server Actions; the page and each action check the session
+  (app)/           the user's area with the tab bar: shelf (the list of products), routine
+                   (a stub); each page checks the session
+  (focused)/       flows without the tab bar: scan (type a list, review and edit the matches,
+                   save the product), its Server Actions; the page and each action check the
+                   session
   api/auth/        Better Auth's route handler
   api/session/     GET { signedIn } for the public header
 components/        components shared by route groups (ingredient badges, session marker)
@@ -53,6 +54,9 @@ lib/
   env/             environment variables validated with Zod
   ingredients/     name normalization, parsing a pasted list, matching names to ingredients,
                    the composition hash, encyclopedia queries and search
+  products/        validating a product to save, saving it with its ingredients in one
+                   raw-SQL transaction, the shelf query (server-only); limits shared with
+                   the client
   routine/         the AM/PM constant for now; conflict rules come next
 scripts/           local-database tooling: explain-search (search EXPLAIN report),
                    check-shelf-schema (constraint and cascade check), local-database
@@ -75,7 +79,7 @@ See ADR 0013, ADR 0014 and ADR 0017.
 2. **`requireUser(next)`** on each page reads the session from the database and redirects to `/sign-in?next=<path>` without one. It runs inside `<Suspense>`, so the rest of the page stays prerendered. Every Server Action checks the session itself.
 3. **Sign-in and sign-up** carry `next` in a hidden field and redirect there after success. Only paths under the three app pages are accepted; anything else falls back to `/shelf`. A signed-in user who opens either page is sent to `next`.
 4. **Sign-out** is a Server Action that deletes the session row and the cookie. The client then loads `/` from scratch, so no signed-in page stays in the DOM or the router cache.
-5. **The scan actions** (`matchList`, `matchName`) return the code `sessionExpired` instead of redirecting, so what the user typed stays on the page; a link signs them in and brings them back to `/scan` (ADR 0017).
+5. **The scan actions** (`matchList`, `matchName`, `saveProduct`) return the code `sessionExpired` instead of redirecting, so what the user typed stays on the page; a link signs them in and brings them back to `/scan` (ADR 0017). `saveProduct` takes the owner from the session only (ADR 0018).
 6. **The public header** stays prerendered. A small client component asks `GET /api/session` after hydration and shows the app navigation to signed-in users. The answer only picks the navigation; it grants nothing.
 
 ## Data model
@@ -209,3 +213,4 @@ erDiagram
 - [0015: Shelf and routine schema](adr/0015-shelf-and-routine-schema.md)
 - [0016: Parsing and matching label ingredients](adr/0016-parsing-and-matching-label-ingredients.md)
 - [0017: Adding a product from a typed list, with a client-side draft](adr/0017-typed-list-and-client-side-draft.md)
+- [0018: Saving a product](adr/0018-saving-a-product.md)
