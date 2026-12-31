@@ -71,6 +71,7 @@ proxy.ts               # Next 16 name for middleware
 lib/
   db/                  # Drizzle client, schema, raw-SQL queries — server-only
   ingredients/         # normalization, matching, encyclopedia queries
+  products/            # saving and reading the user's shelf products
   routine/             # conflict rules as pure functions + tests
   ai/                  # client, prompts/ (versioned), Zod schemas
   auth/                # Better Auth config, session helpers, form schemas
@@ -84,6 +85,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 - Data fetching: `async` Server Components, no `useEffect` fetching.
 - Mutations: Server Actions + Zod + `useActionState`. Route handlers only for streaming and external callers, plus one exception: `GET /api/session` returns `{ signedIn }` for the public header's client island (ADR 0014).
 - Exception: `matchList` and `matchName` (scan) are Server Actions that read. Their input is too large for a URL, and the result is per user and never cached. The client calls them directly, without `useActionState`. Don't use Server Actions for other reads.
+- Exception: `saveProduct` (scan) is called directly, without `useActionState`: the form's state and errors live in the draft reducer. It returns a result instead of calling `redirect()`, because the client must reset the draft before leaving the page.
 - `middleware` is called `proxy` in Next 16 (`proxy.ts`). Proxy is a UX redirect, **not** the security boundary.
 - `params` and `searchParams` are Promises — `await` them.
 - Caching via Cache Components (`'use cache'`, `cacheTag`, `cacheLife`); invalidate with tags after mutations. Check the current Next 16 docs for exact `revalidateTag` / `updateTag` semantics before using them, and explain the choice.
