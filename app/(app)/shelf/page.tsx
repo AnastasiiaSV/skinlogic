@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { requireUser } from "@/lib/auth/session";
+import { getShelfProducts } from "@/lib/products/queries";
 
 import { SignOutButton } from "./sign-out-button";
 
@@ -13,7 +15,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ShelfPage() {
   const t = await getTranslations("ShelfPage");
-  const tCommon = await getTranslations("Common");
   const tSignOut = await getTranslations("SignOutButton");
 
   return (
@@ -41,7 +42,12 @@ export default async function ShelfPage() {
           labels={{ signOut: tSignOut("label"), failed: tSignOut("failed") }}
         />
       </div>
-      <p className="text-muted-foreground">{tCommon("comingSoon")}</p>
+      {/* A separate boundary from SignedInAs: the list may take longer, and
+          the email shouldn't wait for it. Both call requireUser, but
+          getSession is deduplicated within one render: one session lookup. */}
+      <Suspense fallback={null}>
+        <ShelfList />
+      </Suspense>
     </div>
   );
 }
@@ -54,5 +60,43 @@ async function SignedInAs() {
     <p className="text-muted-foreground">
       {t("signedInAs", { email: user.email })}
     </p>
+  );
+}
+
+async function ShelfList() {
+  // The user id comes from the session, never from the URL or the client.
+  const user = await requireUser("/shelf");
+  const products = await getShelfProducts(user.id);
+  const t = await getTranslations("ShelfPage");
+
+  if (products.length === 0) {
+    return (
+      <div className="flex flex-col gap-1 pt-4">
+        <p className="text-body">{t("empty")}</p>
+        <Link
+          href="/scan"
+          className="inline-flex min-h-11 items-center self-start text-primary underline underline-offset-4"
+        >
+          {t("addProduct")}
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <ul className="mt-4 divide-y rounded-xl border bg-card">
+      {products.map((product) => (
+        <li key={product.id} className="flex flex-col gap-0.5 px-4 py-3">
+          <span className="text-body font-medium wrap-break-word">
+            {product.name}
+          </span>
+          {product.brand !== null && (
+            <span className="text-caption text-muted-foreground">
+              {product.brand}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

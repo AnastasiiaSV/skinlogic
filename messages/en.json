@@ -22,7 +22,9 @@
   },
   "ShelfPage": {
     "title": "Shelf",
-    "signedInAs": "Signed in as {email}"
+    "signedInAs": "Signed in as {email}",
+    "empty": "Your shelf is empty.",
+    "addProduct": "Add a product"
   },
   "SignOutButton": {
     "label": "Sign out",
