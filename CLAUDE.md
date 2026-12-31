@@ -124,7 +124,7 @@ Organize by domain, not by technical layer. Co-locate unit tests (`*.test.ts`) n
 
 **Layout**
 - All route groups (`(public)`, `(auth)`, `(app)`, `(focused)`) share the single root layout. Don't add another root layout: it forces full page reloads between groups.
-- Mobile first. From `md`: top nav instead of the bottom tab bar, dialog instead of bottom sheet.
+- Mobile first. From `md`: top nav instead of the bottom tab bar, dialog instead of bottom sheet. Exception: short confirmations (`alert-dialog`) are centered at every width (ADR 0019).
 - Touch targets at least 44px. Inputs use a 16px font.
 - Buttons: on phones use `default` / `lg` (44px). Use `xs` / `sm` (and `icon-xs` / `icon-sm`) only from `md` up, or where the hit area is expanded to at least 44px.
 - Bottom bars respect the safe area; use `dvh` for screen height. Page content must not hide behind the tab bar.

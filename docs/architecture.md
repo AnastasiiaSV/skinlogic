@@ -2,7 +2,7 @@
 
 SkinLogic reads the ingredient list from a photo of a skincare label, explains each ingredient, and checks the user's morning and evening routine for conflicts. The main rule is that a language model only reads images and writes text, while facts and rules live in PostgreSQL and in plain TypeScript. It is one Next.js 16 application (App Router) with no separate backend service.
 
-**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. On `/scan` a user can type or paste an ingredient list, review how each name was matched, edit, add or remove names, and save the result as a product with a name and an optional brand. `/shelf` lists the user's products, newest first. The product page, deleting products, the routine and its conflict check do not exist yet. Label recognition from a photo is designed but not built.
+**Status:** the database schema, the ingredient seed, the public encyclopedia, sign-up, sign-in, sign-out and protected app pages exist. On `/scan` a user can type or paste an ingredient list, review how each name was matched, edit, add or remove names, and save the result as a product with a name and an optional brand. `/shelf` shows the user's products as cards, newest first, each with its active classes and ingredient counts. A product page groups the composition (actives, hydrating, potential irritants, fragrance, no data, other), and the product can be deleted from it. The routine and its conflict check do not exist yet. Label recognition from a photo is designed but not built.
 
 ## Data flow
 
@@ -38,8 +38,9 @@ Code is grouped by domain, not by technical layer. Unit tests sit next to the co
 app/               routes and layouts
   (public)/        pages that need no login
   (auth)/          sign-in and sign-up pages, their Server Actions and form
-  (app)/           the user's area with the tab bar: shelf (the list of products), routine
-                   (a stub); each page checks the session
+  (app)/           the user's area with the tab bar: shelf (product cards; the product page
+                   with the grouped composition and its delete action), routine (a stub);
+                   each page and action checks the session
   (focused)/       flows without the tab bar: scan (type a list, review and edit the matches,
                    save the product), its Server Actions; the page and each action check the
                    session
@@ -55,8 +56,9 @@ lib/
   ingredients/     name normalization, parsing a pasted list, matching names to ingredients,
                    the composition hash, encyclopedia queries and search
   products/        validating a product to save, saving it with its ingredients in one
-                   raw-SQL transaction, the shelf query (server-only); limits shared with
-                   the client
+                   raw-SQL transaction, the shelf and product page queries, deleting a
+                   product (server-only); parsing a product id, composition groups and
+                   summary; limits shared with the client
   routine/         the AM/PM constant for now; conflict rules come next
 scripts/           local-database tooling: explain-search (search EXPLAIN report),
                    check-shelf-schema (constraint and cascade check), local-database
@@ -71,6 +73,8 @@ proxy.ts           redirects to /sign-in from (app) pages when there is no sessi
 
 `lib/db` imports `server-only`, so the build fails if a Client Component imports it, even indirectly.
 
+Per-user data (the shelf, a product, the session) is never cached on the server. Each request runs its query, filtered by the session's user id, and mutations call `refresh()` (ADR 0019).
+
 ## Sessions and protected pages
 
 See ADR 0013, ADR 0014 and ADR 0017.
@@ -80,7 +84,8 @@ See ADR 0013, ADR 0014 and ADR 0017.
 3. **Sign-in and sign-up** carry `next` in a hidden field and redirect there after success. Only paths under the three app pages are accepted; anything else falls back to `/shelf`. A signed-in user who opens either page is sent to `next`.
 4. **Sign-out** is a Server Action that deletes the session row and the cookie. The client then loads `/` from scratch, so no signed-in page stays in the DOM or the router cache.
 5. **The scan actions** (`matchList`, `matchName`, `saveProduct`) return the code `sessionExpired` instead of redirecting, so what the user typed stays on the page; a link signs them in and brings them back to `/scan` (ADR 0017). `saveProduct` takes the owner from the session only (ADR 0018).
-6. **The public header** stays prerendered. A small client component asks `GET /api/session` after hydration and shows the app navigation to signed-in users. The answer only picks the navigation; it grants nothing.
+6. **`deleteProduct`** sends a signed-out user to sign in and back to the product. After deleting, or when there was nothing of theirs to delete, it calls `refresh()` and replaces the page with `/shelf` (ADR 0019).
+7. **The public header** stays prerendered. A small client component asks `GET /api/session` after hydration and shows the app navigation to signed-in users. The answer only picks the navigation; it grants nothing.
 
 ## Data model
 
@@ -214,3 +219,4 @@ erDiagram
 - [0016: Parsing and matching label ingredients](adr/0016-parsing-and-matching-label-ingredients.md)
 - [0017: Adding a product from a typed list, with a client-side draft](adr/0017-typed-list-and-client-side-draft.md)
 - [0018: Saving a product](adr/0018-saving-a-product.md)
+- [0019: Product page, deletion and no server cache for per-user data](adr/0019-product-page-deletion-and-per-user-data.md)
