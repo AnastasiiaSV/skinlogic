@@ -26,6 +26,30 @@
     "empty": "Your shelf is empty.",
     "addProduct": "Add a product"
   },
+  "ProductPage": {
+    "fallbackTitle": "Product",
+    "backToShelf": "Back to shelf",
+    "loading": "Loading the product",
+    "ingredientCount": "{count, plural, one {# ingredient} other {# ingredients}}.",
+    "noDataCount": "{count, plural, one {# has} other {# have}} no data.",
+    "position": "{position, number}.",
+    "matchedTo": "Matched to {name}",
+    "aboutIngredient": "About {name}",
+    "groups": {
+      "actives": "Actives",
+      "hydrating": "Hydrating",
+      "potentialIrritants": "Potential irritants",
+      "fragrance": "Fragrance",
+      "noData": "No data",
+      "other": "Other ingredients"
+    },
+    "noDataHint": "Not in our database yet, so these are not checked."
+  },
+  "ProductNotFound": {
+    "title": "Product not found",
+    "description": "It may have been deleted, or the link is wrong.",
+    "backToShelf": "Back to shelf"
+  },
   "SignOutButton": {
     "label": "Sign out",
     "failed": "Couldn't sign out. Please try again."

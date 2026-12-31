@@ -86,15 +86,26 @@ async function ShelfList() {
   return (
     <ul className="mt-4 divide-y rounded-xl border bg-card">
       {products.map((product) => (
-        <li key={product.id} className="flex flex-col gap-0.5 px-4 py-3">
-          <span className="text-body font-medium wrap-break-word">
-            {product.name}
-          </span>
-          {product.brand !== null && (
-            <span className="text-caption text-muted-foreground">
-              {product.brand}
+        // The card's rounded corners also clip the hover background of the
+        // first and last link. Not overflow-hidden: it would cut off the
+        // focus outline, which sits outside the link.
+        <li
+          key={product.id}
+          className="first:*:rounded-t-xl last:*:rounded-b-xl"
+        >
+          <Link
+            href={`/shelf/${product.id}`}
+            className="flex min-h-11 flex-col gap-0.5 px-4 py-3 hover:bg-muted"
+          >
+            <span className="text-body font-medium wrap-break-word">
+              {product.name}
             </span>
-          )}
+            {product.brand !== null && (
+              <span className="text-caption wrap-break-word text-muted-foreground">
+                {product.brand}
+              </span>
+            )}
+          </Link>
         </li>
       ))}
     </ul>

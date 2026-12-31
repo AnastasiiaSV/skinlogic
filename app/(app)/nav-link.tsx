@@ -9,6 +9,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { navLinkClassName } from "./nav-link-class";
+
 type NavLinkProps = {
   href: string;
   // Next.js: props that cross the boundary must be serializable. An icon
@@ -25,7 +27,7 @@ export function NavLink({ href, children }: NavLinkProps) {
     <Link
       href={href}
       aria-current={isActive ? "page" : undefined}
-      className="flex h-14 flex-col items-center justify-center gap-1 rounded-lg text-caption font-medium text-muted-foreground hover:text-foreground aria-[current=page]:text-primary md:h-11 md:flex-row md:gap-2 md:px-3 md:text-body"
+      className={navLinkClassName}
     >
       {children}
     </Link>
