@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-import { RequestAlert } from "./request-alert";
+import { RequestAlert, useSignInAction } from "./request-alert";
 import {
   isRequestError,
   type ScanErrorCode,
@@ -49,6 +49,8 @@ function TypeStepFields({
   const t = useTranslations("ScanPage");
   const errorText = useListErrorText();
   const { pending } = useFormStatus();
+  const tErrors = useTranslations("ScanPage.errors");
+  const signInAction = useSignInAction(onSignIn);
 
   // Hidden pages stay in the DOM (see ScanFlow), so ids come from useId:
   // a fixed id could point a label at a field on another page.
@@ -91,7 +93,11 @@ function TypeStepFields({
           </p>
         )}
         {error !== null && isRequestError(error) && (
-          <RequestAlert error={error} pending={pending} onSignIn={onSignIn} />
+          <RequestAlert
+            message={tErrors(error)}
+            pending={pending}
+            action={error === "sessionExpired" ? signInAction : undefined}
+          />
         )}
       </div>
 

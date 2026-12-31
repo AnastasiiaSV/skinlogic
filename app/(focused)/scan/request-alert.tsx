@@ -3,44 +3,59 @@ import { useTranslations } from "next-intl";
 
 import { authPageHref } from "@/lib/auth/next-path";
 
-import type { RequestErrorCode } from "./scan-error-text";
+/** A link that offers a way out of the error. */
+export interface AlertAction {
+  href: string;
+  label: string;
+  /** Runs only for a client-side navigation by the link. */
+  onNavigate?: () => void;
+}
 
 interface RequestAlertProps {
-  error: RequestErrorCode;
+  id?: string;
+  message: string;
   pending: boolean;
-  /** Called when the user follows the sign-in link. */
-  onSignIn: () => void;
+  action?: AlertAction;
 }
 
 /**
- * A failed request, as opposed to a problem with the text: the field is not
+ * A failed request, as opposed to a problem with the text: no field is
  * marked invalid. While a new request runs, a non-breaking space replaces the
  * message: the text coming back is a change in the live region, so the same
  * error is announced again (as in CredentialsForm).
  */
-export function RequestAlert({ error, pending, onSignIn }: RequestAlertProps) {
-  const t = useTranslations("ScanPage.errors");
-
+export function RequestAlert({
+  id,
+  message,
+  pending,
+  action,
+}: RequestAlertProps) {
   return (
-    <div role="alert" className="flex flex-col gap-1 text-body">
-      <p className="text-destructive">
-        {pending
-          ? "\u00a0"
-          : error === "sessionExpired"
-            ? t("sessionExpired")
-            : t("unexpected")}
-      </p>
-      {error === "sessionExpired" && !pending && (
+    <div id={id} role="alert" className="flex flex-col gap-1 text-body">
+      <p className="text-destructive">{pending ? "\u00a0" : message}</p>
+      {action && !pending && (
         <Link
-          href={authPageHref("/sign-in", "/scan")}
-          // After sign-in the user comes back here; the old message must not
-          // be waiting for them.
-          onNavigate={onSignIn}
+          href={action.href}
+          onNavigate={action.onNavigate}
           className="inline-flex min-h-11 items-center self-start text-primary underline underline-offset-4"
         >
-          {t("signInLink")}
+          {action.label}
         </Link>
       )}
     </div>
   );
+}
+
+/**
+ * The way back after "sessionExpired": sign in, then return to /scan, where
+ * the draft is still kept. `onNavigate` clears the message, so it isn't
+ * waiting for the user when they come back.
+ */
+export function useSignInAction(onNavigate: () => void): AlertAction {
+  const t = useTranslations("ScanPage.errors");
+  return {
+    href: authPageHref("/sign-in", "/scan"),
+    label: t("signInLink"),
+    onNavigate,
+  };
 }

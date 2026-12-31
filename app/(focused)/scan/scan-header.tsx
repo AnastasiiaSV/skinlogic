@@ -13,6 +13,8 @@ interface ScanHeaderProps {
   /** Absent on the first step, which has nowhere to go back to. */
   onBack?: () => void;
   onCancel: () => void;
+  /** A save is running: leaving now would drop the draft mid-request. */
+  busy: boolean;
   headingRef: Ref<HTMLHeadingElement>;
 }
 
@@ -23,6 +25,7 @@ export function ScanHeader({
   total,
   onBack,
   onCancel,
+  busy,
   headingRef,
 }: ScanHeaderProps) {
   const t = useTranslations("ScanPage");
@@ -36,6 +39,7 @@ export function ScanHeader({
               variant="ghost"
               size="icon"
               onClick={onBack}
+              disabled={busy}
               aria-label={t("back")}
             >
               <ChevronLeft aria-hidden className="size-6" />
@@ -56,10 +60,18 @@ export function ScanHeader({
           </div>
           {/* Next.js: onNavigate runs only for a client-side navigation by this
               link, not for a link opened in a new tab: the draft is dropped
-              only when the user actually leaves it. */}
+              only when the user actually leaves it. preventDefault() in it
+              cancels the navigation; a link has no disabled attribute. */}
           <Link
             href="/shelf"
-            onNavigate={onCancel}
+            onNavigate={(event) => {
+              if (busy) {
+                event.preventDefault();
+                return;
+              }
+              onCancel();
+            }}
+            aria-disabled={busy || undefined}
             aria-label={t("cancel")}
             className={cn(buttonVariants({ variant: "ghost", size: "icon" }))}
           >

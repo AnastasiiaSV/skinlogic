@@ -3,7 +3,7 @@ import { formatIngredientList } from "@/lib/ingredients/format-list";
 import type { IngredientMatch } from "@/lib/ingredients/match-query";
 import { normalizeIngredientName } from "@/lib/ingredients/normalize";
 
-import type { ScanErrorCode } from "./scan-error-text";
+import type { SaveErrorCode, ScanErrorCode } from "./scan-error-text";
 
 // The scan draft: what the user has typed and reviewed, before it is saved.
 // A pure reducer, so every change to the list is a named action with tests.
@@ -32,6 +32,11 @@ export interface Draft {
   /** The last matchList error, shown on step 1. */
   listError: ScanErrorCode | null;
   rows: DraftRow[];
+  /** Kept through "Edit as text" and a new parse; only a reset clears them. */
+  productName: string;
+  brand: string;
+  /** The last failed save, shown in review. */
+  saveError: SaveErrorCode | null;
   editor: OpenEditor;
   announcement: Announcement;
   /**
@@ -54,6 +59,10 @@ export type DraftAction =
   | { type: "rowReplaced"; id: number; item: IngredientMatch }
   | { type: "rowAdded"; item: IngredientMatch }
   | { type: "rowRemoved"; id: number }
+  | { type: "productNameChanged"; name: string }
+  | { type: "brandChanged"; brand: string }
+  | { type: "saveFailed"; error: SaveErrorCode }
+  | { type: "saveErrorCleared" }
   | { type: "reset" };
 
 export const initialDraft: Draft = {
@@ -61,6 +70,9 @@ export const initialDraft: Draft = {
   text: "",
   listError: null,
   rows: [],
+  productName: "",
+  brand: "",
+  saveError: null,
   editor: null,
   announcement: null,
   nextId: 0,
@@ -86,6 +98,7 @@ export function draftReducer(draft: Draft, action: DraftAction): Draft {
         step: "review",
         listError: null,
         rows,
+        saveError: clearSaveError(draft.saveError, "rows"),
         editor: null,
         announcement: null,
         nextId: draft.nextId + rows.length,
@@ -116,6 +129,7 @@ export function draftReducer(draft: Draft, action: DraftAction): Draft {
         step: "type",
         text: formatIngredientList(labelsOf(draft.rows)),
         listError: null,
+        saveError: null,
         editor: null,
         announcement: null,
       };
@@ -127,7 +141,11 @@ export function draftReducer(draft: Draft, action: DraftAction): Draft {
       return { ...draft, editor: action.editor };
 
     case "editorClosed":
-      return { ...draft, editor: null };
+      return {
+        ...draft,
+        saveError: clearSaveError(draft.saveError, "editor"),
+        editor: null,
+      };
 
     case "rowReplaced":
       if (!hasRow(draft, action.id)) {
@@ -138,6 +156,7 @@ export function draftReducer(draft: Draft, action: DraftAction): Draft {
         rows: draft.rows.map((row) =>
           row.id === action.id ? { id: row.id, item: action.item } : row,
         ),
+        saveError: clearSaveError(draft.saveError, "rows", "editor"),
         editor: null,
         announcement: { kind: "updated", name: action.item.label },
       };
@@ -146,6 +165,7 @@ export function draftReducer(draft: Draft, action: DraftAction): Draft {
       return {
         ...draft,
         rows: [...draft.rows, { id: draft.nextId, item: action.item }],
+        saveError: clearSaveError(draft.saveError, "rows", "editor"),
         editor: null,
         announcement: { kind: "added", name: action.item.label },
         nextId: draft.nextId + 1,
@@ -159,15 +179,70 @@ export function draftReducer(draft: Draft, action: DraftAction): Draft {
       return {
         ...draft,
         rows: draft.rows.filter((row) => row.id !== action.id),
+        saveError: clearSaveError(draft.saveError, "rows", "editor"),
         editor: null,
         announcement: { kind: "removed", name: removed.item.label },
       };
     }
 
+    case "productNameChanged":
+      return {
+        ...draft,
+        productName: action.name,
+        saveError: clearSaveError(draft.saveError, "productName"),
+      };
+
+    case "brandChanged":
+      return {
+        ...draft,
+        brand: action.brand,
+        saveError: clearSaveError(draft.saveError, "brand"),
+      };
+
+    // The old error stays while the next save runs: the alert shows that a
+    // request is running in its place, and the answer replaces it.
+    case "saveFailed":
+      return { ...draft, saveError: action.error };
+
+    // The user followed the sign-in link: the message must not be waiting for
+    // them when they come back.
+    case "saveErrorCleared":
+      return { ...draft, saveError: null };
+
     // Ids keep counting, so a row of the next list never reuses a key.
     case "reset":
       return { ...initialDraft, nextId: draft.nextId };
   }
+}
+
+/** What a change in review touches, and so which save errors it answers. */
+type DraftPart = "productName" | "brand" | "rows" | "editor";
+
+const SAVE_ERROR_PART = {
+  productNameEmpty: "productName",
+  productNameTooLong: "productName",
+  brandTooLong: "brand",
+  listEmpty: "rows",
+  listInvalid: "rows",
+  editorOpen: "editor",
+  // Not cleared by an edit: they are about the request, not about what the
+  // user typed. "unconfirmed" in particular must stay until the next try,
+  // since it tells the user to check the shelf first.
+  unconfirmed: null,
+  sessionExpired: null,
+  unexpected: null,
+} satisfies Record<SaveErrorCode, DraftPart | null>;
+
+/** The save error, unless the change touched what it is about. */
+function clearSaveError(
+  error: SaveErrorCode | null,
+  ...changed: DraftPart[]
+): SaveErrorCode | null {
+  if (error === null) {
+    return null;
+  }
+  const part: DraftPart | null = SAVE_ERROR_PART[error];
+  return part !== null && changed.includes(part) ? null : error;
 }
 
 /**

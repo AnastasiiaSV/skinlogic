@@ -11,6 +11,7 @@ import {
   isDuplicateName,
   isUnchangedText,
 } from "./draft";
+import type { SaveErrorCode } from "./scan-error-text";
 
 function match(label: string, slug: string | null = null): IngredientMatch {
   return {
@@ -204,6 +205,93 @@ describe("draftReducer", () => {
       items: [match("Aqua")],
     });
     expect(ids(next)).toEqual([3]);
+  });
+});
+
+describe("draftReducer: product and save", () => {
+  const named = run(
+    { type: "productNameChanged", name: "Night Serum" },
+    { type: "brandChanged", brand: "Acme" },
+    { type: "listSubmitted", text: "Aqua" },
+    { type: "listMatched", items: [match("Aqua", "water")] },
+  );
+  const failed = (error: SaveErrorCode, draft: Draft = named) =>
+    draftReducer(draft, { type: "saveFailed", error });
+
+  it("keeps the name and brand through Edit as text and a new parse", () => {
+    const reparsed = [
+      { type: "backToText" },
+      { type: "textChanged", text: "Aqua, Glycerin" },
+      { type: "listMatched", items: [match("Aqua"), match("Glycerin")] },
+    ] satisfies DraftAction[];
+    const draft = reparsed.reduce(draftReducer, named);
+    expect(draft).toMatchObject({ productName: "Night Serum", brand: "Acme" });
+  });
+
+  it("clears the name, the brand and the save error on reset", () => {
+    const reset = draftReducer(failed("unconfirmed"), { type: "reset" });
+    expect(reset).toMatchObject({
+      productName: "",
+      brand: "",
+      saveError: null,
+    });
+  });
+
+  it("stores a failed save without touching the rest of the draft", () => {
+    const draft = failed("listInvalid");
+    expect(draft).toEqual({ ...named, saveError: "listInvalid" });
+  });
+
+  it.each<{ error: SaveErrorCode; action: DraftAction }>([
+    {
+      error: "productNameEmpty",
+      action: { type: "productNameChanged", name: "Serum" },
+    },
+    {
+      error: "productNameTooLong",
+      action: { type: "productNameChanged", name: "Serum" },
+    },
+    { error: "brandTooLong", action: { type: "brandChanged", brand: "Acme" } },
+    { error: "listEmpty", action: { type: "rowAdded", item: match("Aqua") } },
+    { error: "listInvalid", action: { type: "rowRemoved", id: 0 } },
+    {
+      error: "listInvalid",
+      action: { type: "rowReplaced", id: 0, item: match("Water") },
+    },
+    {
+      error: "listInvalid",
+      action: { type: "listMatched", items: [match("Water")] },
+    },
+    { error: "editorOpen", action: { type: "editorClosed" } },
+    { error: "editorOpen", action: { type: "rowRemoved", id: 0 } },
+    { error: "sessionExpired", action: { type: "saveErrorCleared" } },
+    { error: "unconfirmed", action: { type: "backToText" } },
+    { error: "unexpected", action: { type: "backToText" } },
+  ])("clears $error on $action.type", ({ error, action }) => {
+    expect(draftReducer(failed(error), action).saveError).toBeNull();
+  });
+
+  it.each<{ error: SaveErrorCode; action: DraftAction }>([
+    { error: "productNameEmpty", action: { type: "brandChanged", brand: "" } },
+    { error: "brandTooLong", action: { type: "productNameChanged", name: "" } },
+    {
+      error: "listInvalid",
+      action: { type: "productNameChanged", name: "Serum" },
+    },
+    {
+      error: "productNameEmpty",
+      action: { type: "rowAdded", item: match("Glycerin") },
+    },
+    { error: "editorOpen", action: { type: "brandChanged", brand: "Acme" } },
+    {
+      error: "unconfirmed",
+      action: { type: "productNameChanged", name: "Serum" },
+    },
+    { error: "unconfirmed", action: { type: "rowRemoved", id: 0 } },
+    { error: "unexpected", action: { type: "editorClosed" } },
+    { error: "sessionExpired", action: { type: "brandChanged", brand: "" } },
+  ])("keeps $error on $action.type", ({ error, action }) => {
+    expect(draftReducer(failed(error), action).saveError).toBe(error);
   });
 });
 

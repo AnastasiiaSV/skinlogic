@@ -69,13 +69,32 @@
       "nameTooLong": "One of the names is longer than {max, number} characters. Check that names are separated by commas.",
       "sessionExpired": "You've been signed out. Your list is still here.",
       "signInLink": "Sign in to continue",
-      "unexpected": "Something went wrong. Please try again."
+      "unexpected": "Something went wrong. Please try again.",
+      "openShelf": "Open shelf"
     },
     "nameErrors": {
       "nameEmpty": "Enter a name.",
       "nameTooLong": "The name is too long. Use at most {max, number} characters.",
       "duplicate": "This name is already in the list.",
       "tooManyNames": "The list is full: {max, number} names at most."
+    },
+    "product": {
+      "name": "Product name",
+      "brand": "Brand",
+      "optional": "(optional)"
+    },
+    "save": {
+      "submit": "Save to shelf",
+      "saving": "Saving…"
+    },
+    "saveErrors": {
+      "productNameEmpty": "Enter a product name.",
+      "productNameTooLong": "The product name is too long. Use at most {max, number} characters.",
+      "brandTooLong": "The brand is too long. Use at most {max, number} characters.",
+      "listEmpty": "Add at least one ingredient.",
+      "listInvalid": "The ingredient list couldn't be saved as it is. Check the names and try again.",
+      "editorOpen": "Finish editing the ingredient first.",
+      "unconfirmed": "Couldn't confirm the save. Check your shelf before trying again."
     }
   },
   "RoutinePage": {

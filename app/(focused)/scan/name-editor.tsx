@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { RequestAlert } from "./request-alert";
+import { RequestAlert, useSignInAction } from "./request-alert";
 import {
   type EditorErrorCode,
   isRequestError,
@@ -26,6 +26,13 @@ interface NameEditorProps {
   /** Only for an existing row. */
   onRemove?: () => void;
   inputRef: RefObject<HTMLInputElement | null>;
+  /**
+   * An element outside the editor that describes the field: the save alert
+   * saying "Finish editing the ingredient first". The flow moves the focus
+   * here each time, and the description is read with the field, even when
+   * the alert's text is the same as last time and so isn't announced again.
+   */
+  describedBy?: string;
 }
 
 /** Edits one row's name, or adds a row. One form for both. */
@@ -94,10 +101,13 @@ function NameEditorFields({
   onCancel,
   onRemove,
   inputRef,
+  describedBy,
 }: NameEditorFieldsProps) {
   const t = useTranslations("ScanPage.editor");
   const errorText = useNameErrorText();
   const { pending } = useFormStatus();
+  const tErrors = useTranslations("ScanPage.errors");
+  const signInAction = useSignInAction(onSignIn);
 
   const id = useId();
   const fieldId = `${id}-name`;
@@ -120,7 +130,11 @@ function NameEditorFields({
         autoComplete="off"
         enterKeyHint="done"
         aria-invalid={inputError ? true : undefined}
-        aria-describedby={inputError ? errorId : undefined}
+        aria-describedby={
+          [inputError ? errorId : null, describedBy]
+            .filter((value) => value != null)
+            .join(" ") || undefined
+        }
       />
       {inputError && (
         <p id={errorId} className="text-caption text-destructive">
@@ -128,7 +142,11 @@ function NameEditorFields({
         </p>
       )}
       {error !== null && isRequestError(error) && (
-        <RequestAlert error={error} pending={pending} onSignIn={onSignIn} />
+        <RequestAlert
+          message={tErrors(error)}
+          pending={pending}
+          action={error === "sessionExpired" ? signInAction : undefined}
+        />
       )}
       <div className="flex flex-wrap gap-2">
         {/* "Done", not "Save": nothing is written to the database yet. */}

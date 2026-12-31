@@ -1,17 +1,20 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   type RefCallback,
   startTransition,
   useEffect,
+  useId,
   useReducer,
   useRef,
+  useTransition,
 } from "react";
 
 import { MAX_NAMES } from "@/lib/ingredients/limits";
 
-import { matchList, matchName } from "./actions";
+import { matchList, matchName, saveProduct } from "./actions";
 import {
   draftReducer,
   initialDraft,
@@ -22,7 +25,11 @@ import {
 import { NameEditor } from "./name-editor";
 import { ReviewStep } from "./review-step";
 import { ScanHeader } from "./scan-header";
-import type { EditorErrorCode } from "./scan-error-text";
+import {
+  type EditorErrorCode,
+  isProductNameError,
+  type SaveErrorCode,
+} from "./scan-error-text";
 import { LIST_FIELD, TypeStep } from "./type-step";
 import { CANCELLED, useCancellableRequest } from "./use-cancellable-request";
 
@@ -34,7 +41,9 @@ type FocusTarget =
   | { kind: "listField" }
   | { kind: "editorField" }
   | { kind: "edit"; id: number }
-  | { kind: "add" };
+  | { kind: "add" }
+  | { kind: "productName" }
+  | { kind: "brand" };
 
 /**
  * Adding a product without a photo: type the list, then review it.
@@ -42,7 +51,7 @@ type FocusTarget =
  * Next.js: with Cache Components the router doesn't unmount a page on
  * navigation; it hides it with React <Activity> and keeps its state (up to
  * three routes). So the draft survives a look at the shelf and back, which is
- * what we want. It is dropped explicitly: by Cancel (and later by saving).
+ * what we want. It is dropped explicitly: by Cancel and by a successful save.
  * The draft itself is a reducer: see ./draft.ts.
  */
 export function ScanFlow({ disclaimer }: { disclaimer: string }) {
@@ -50,11 +59,22 @@ export function ScanFlow({ disclaimer }: { disclaimer: string }) {
   const [draft, dispatch] = useReducer(draftReducer, initialDraft);
   // One request at a time: the list on step 1, or one name in review.
   const request = useCancellableRequest();
+  const router = useRouter();
+  // React: isPending stays true from the call to saveProduct until the shelf
+  // is on screen, so the button says "Saving…" the whole time.
+  const [saving, startSaving] = useTransition();
+  // Set at once, unlike `saving`, which changes only on the next render.
+  // Cleared when the call settles, success included: <Activity> keeps this
+  // component mounted, and the next product must be savable.
+  const saveInFlight = useRef(false);
+  const saveAlertId = useId();
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const listFieldRef = useRef<HTMLTextAreaElement>(null);
   const editorInputRef = useRef<HTMLInputElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  const productNameRef = useRef<HTMLInputElement>(null);
+  const brandRef = useRef<HTMLInputElement>(null);
   const editButtons = useRef(new Map<number, HTMLButtonElement>());
   // Set by the user's actions, used once by the effect below. Not derived from
   // the state: <Activity> re-runs effects each time it shows the page again,
@@ -73,6 +93,10 @@ export function ScanFlow({ disclaimer }: { disclaimer: string }) {
         return editButtons.current.get(target.id);
       case "add":
         return addButtonRef.current;
+      case "productName":
+        return productNameRef.current;
+      case "brand":
+        return brandRef.current;
     }
   }
 
@@ -218,6 +242,58 @@ export function ScanFlow({ disclaimer }: { disclaimer: string }) {
     pendingFocus.current = { kind: "heading" };
   }
 
+  /**
+   * Sends the reviewed product. Not through useCancellableRequest: a write
+   * can't be taken back, so its answer must never be ignored.
+   */
+  function save() {
+    // A second click, or Enter in a field, while the first save runs.
+    if (saving || saveInFlight.current) {
+      return;
+    }
+    if (draft.editor !== null) {
+      dispatch({ type: "saveFailed", error: "editorOpen" });
+      pendingFocus.current = { kind: "editorField" };
+      return;
+    }
+
+    // Only the names: the server decides the ingredient links and the hash.
+    const input = {
+      name: draft.productName,
+      brand: draft.brand,
+      labels: draft.rows.map((row) => row.item.label),
+    };
+    saveInFlight.current = true;
+
+    startSaving(async () => {
+      let result: { ok: true } | { ok: false; error: SaveErrorCode };
+      try {
+        result = await saveProduct(input);
+      } catch {
+        // Offline, or the answer was lost, possibly after the commit: the
+        // product may be on the shelf. Never retried automatically.
+        result = { ok: false, error: "unconfirmed" };
+      } finally {
+        saveInFlight.current = false;
+      }
+
+      // React: updates after an await need their own startTransition. With
+      // the same one, `saving` stays true until they are on screen.
+      startSaving(() => {
+        if (result.ok) {
+          // Next.js: in one transition, so React keeps showing review until
+          // the shelf is ready, then switches at once. The reset step 1 is
+          // never on screen: this page is hidden by then.
+          dispatch({ type: "reset" });
+          router.push("/shelf");
+        } else {
+          dispatch({ type: "saveFailed", error: result.error });
+          pendingFocus.current = saveErrorFocus(result.error);
+        }
+      });
+    });
+  }
+
   function cancel() {
     request.cancel();
     dispatch({ type: "reset" });
@@ -237,6 +313,7 @@ export function ScanFlow({ disclaimer }: { disclaimer: string }) {
       onCancel={closeEditor}
       onRemove={editedRow ? () => removeRow(editedRow.id) : undefined}
       inputRef={editorInputRef}
+      describedBy={draft.saveError === "editorOpen" ? saveAlertId : undefined}
     />
   );
 
@@ -248,6 +325,7 @@ export function ScanFlow({ disclaimer }: { disclaimer: string }) {
         total={TOTAL_STEPS}
         onBack={onReview ? backToText : undefined}
         onCancel={cancel}
+        busy={saving}
         headingRef={headingRef}
       />
       <main className="flex flex-1 flex-col">
@@ -258,6 +336,19 @@ export function ScanFlow({ disclaimer }: { disclaimer: string }) {
             editorNode={editorNode}
             announcement={draft.announcement}
             disclaimer={disclaimer}
+            productName={draft.productName}
+            brand={draft.brand}
+            saveError={draft.saveError}
+            saving={saving}
+            saveAlertId={saveAlertId}
+            onProductNameChange={(name) =>
+              dispatch({ type: "productNameChanged", name })
+            }
+            onBrandChange={(brand) => dispatch({ type: "brandChanged", brand })}
+            onSave={save}
+            onSignIn={() => dispatch({ type: "saveErrorCleared" })}
+            productNameRef={productNameRef}
+            brandRef={brandRef}
             onEdit={(id) => openEditor({ kind: "row", id })}
             onAdd={() => openEditor({ kind: "new" })}
             onEditAsText={backToText}
@@ -277,4 +368,15 @@ export function ScanFlow({ disclaimer }: { disclaimer: string }) {
       </main>
     </>
   );
+}
+
+/**
+ * A field error moves the focus to its field. Other errors leave it where it
+ * is, on Save or in the field where Enter was pressed, next to the alert.
+ */
+function saveErrorFocus(error: SaveErrorCode): FocusTarget | null {
+  if (isProductNameError(error)) {
+    return { kind: "productName" };
+  }
+  return error === "brandTooLong" ? { kind: "brand" } : null;
 }
