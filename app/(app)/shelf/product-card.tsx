@@ -16,10 +16,11 @@ export async function ProductCard({ product }: { product: ShelfProduct }) {
 
   return (
     // h-full: cards in one grid row stretch to the tallest, so their borders
-    // line up.
+    // line up. Hover darkens the border, not the fill: bg-muted is the same
+    // color as the group badges, which would vanish into it.
     <Link
       href={`/shelf/${id}`}
-      className="flex h-full flex-col gap-3 rounded-xl border bg-card p-4 hover:bg-muted"
+      className="flex h-full flex-col gap-3 rounded-xl border bg-card p-4 hover:border-input"
     >
       <span className="flex flex-col gap-0.5">
         {/* wrap-anywhere, not wrap-break-word: a grid track and a flex item

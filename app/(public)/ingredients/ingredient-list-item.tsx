@@ -16,12 +16,16 @@ export async function IngredientListItem({
   return (
     <Link
       href={`/ingredients/${slug}`}
-      // -mx-2 px-2: the hover background reaches past the text, while the text
+      // Hover underlines the name instead of filling the row: bg-muted is the
+      // same color as the group badge, which would vanish into it.
+      // -mx-2 px-2: the focus outline reaches past the text, while the text
       // stays aligned with the page heading.
-      className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 py-3 hover:bg-muted"
+      className="group -mx-2 flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 py-3"
     >
       <span className="flex min-w-0 flex-col">
-        <span className="text-body font-medium">{name}</span>
+        <span className="text-body font-medium underline-offset-4 group-hover:underline">
+          {name}
+        </span>
         {inciName !== null && (
           <span className="text-caption text-muted-foreground">
             {t("inciName", { name: inciName })}
