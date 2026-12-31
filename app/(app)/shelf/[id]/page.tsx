@@ -10,7 +10,9 @@ import { summarizeComposition } from "@/lib/products/composition-summary";
 import { parseProductId } from "@/lib/products/product-id";
 import { getProduct } from "@/lib/products/queries";
 
+import { deleteProduct } from "./actions";
 import { CompositionSection } from "./composition-section";
+import { DeleteProductButton } from "./delete-product-button";
 
 type Params = PageProps<"/shelf/[id]">["params"];
 
@@ -115,6 +117,22 @@ async function ProductDetails({ params }: { params: Params }) {
       {groups.map((group) => (
         <CompositionSection key={group.code} group={group} />
       ))}
+
+      {/* Next.js: bind() fixes the first argument of the Server Action. The
+          bound id is serialized into the page and sent back with the call,
+          so the action still parses it. */}
+      <DeleteProductButton
+        action={deleteProduct.bind(null, productId)}
+        labels={{
+          trigger: t("delete.trigger"),
+          title: t("delete.title", { name: product.name }),
+          description: t("delete.description"),
+          cancel: t("delete.cancel"),
+          confirm: t("delete.confirm"),
+          pending: t("delete.pending"),
+          failed: t("delete.failed"),
+        }}
+      />
 
       <p className="text-caption text-muted-foreground">
         {tShell("disclaimer")}

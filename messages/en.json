@@ -45,7 +45,16 @@
       "noData": "No data",
       "other": "Other ingredients"
     },
-    "noDataHint": "Not in our database yet, so these are not checked."
+    "noDataHint": "Not in our database yet, so these are not checked.",
+    "delete": {
+      "trigger": "Delete product",
+      "title": "Delete {name}?",
+      "description": "This removes the product from your shelf and your routine. It can't be undone.",
+      "cancel": "Cancel",
+      "confirm": "Delete",
+      "pending": "Deleting…",
+      "failed": "Couldn't delete the product. Please try again."
+    }
   },
   "ProductNotFound": {
     "title": "Product not found",

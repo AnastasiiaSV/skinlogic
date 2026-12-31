@@ -26,6 +26,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { env } from "@/lib/env";
+import { deleteOwnedProduct } from "@/lib/products/delete";
 // Renamed: this script already has an insertProduct helper for bare products.
 import { insertProduct as insertProductWithIngredients } from "@/lib/products/save";
 import type { TimeOfDay } from "@/lib/routine/time-of-day";
@@ -618,6 +619,48 @@ async function runScenarios(
           { label: "Aqua", ingredientId: 2_147_483_647 as IngredientId },
         ],
       }),
+  );
+
+  // The delete query of lib/products/delete.ts. User A is gone (scenario 21),
+  // so a new user C owns the product; B plays the stranger.
+  const userC = await insertUser("c");
+  const productC1 = await insertProductWithIngredients(conn, {
+    userId: userC.id,
+    name: `${PREFIX}C1`,
+    brand: null,
+    ingredientsHash: VALID_HASH,
+    ingredients: [
+      { label: "Aqua", ingredientId: water.id },
+      { label: "Glycerin", ingredientId: glycerin.id },
+    ],
+  });
+  const describeC1 = async () => {
+    const product = await conn.$count(products, eq(products.id, productC1));
+    const rows = await conn.$count(
+      productIngredients,
+      eq(productIngredients.productId, productC1),
+    );
+    return `C1: ${product} product, ${rows} ingredients`;
+  };
+
+  await expectSuccess(
+    "24. delete someone else's product",
+    "false; C1: 1 product, 2 ingredients",
+    async () => {
+      const deleted = await deleteOwnedProduct(conn, userB.id, productC1);
+      return `${String(deleted)}; ${await describeC1()}`;
+    },
+  );
+  await expectSuccess(
+    "25. delete own product",
+    "true; C1: 0 product, 0 ingredients",
+    async () => {
+      const deleted = await deleteOwnedProduct(conn, userC.id, productC1);
+      return `${String(deleted)}; ${await describeC1()}`;
+    },
+  );
+  await expectSuccess("26. delete the same product again", "false", async () =>
+    String(await deleteOwnedProduct(conn, userC.id, productC1)),
   );
 
   return results;
